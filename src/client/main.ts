@@ -69,7 +69,7 @@ async function start(): Promise<void> {
     // 初回アクセス：閉じられないモーダルで名前を登録する
     await nameModal({
       title: "名前を入力",
-      description: "編集履歴に表示される名前。あとから変更できる。",
+      description: "編集履歴に表示されます。あとから変えられます。",
       dismissable: false,
       async submit(name) {
         user = await registerUser(name);
