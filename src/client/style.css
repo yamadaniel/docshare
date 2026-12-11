@@ -131,6 +131,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action
   font-size: 16px;
   white-space: pre-wrap;
   word-break: break-word;
+  /* ダブルタップを拡大ではなく単語の選択として扱わせる */
+  touch-action: manipulation;
 }
 .editor p, .preview p { margin: 0 0 0.5em; }
 .doc-image, .ssr img { display: block; max-width: 100%; height: auto; margin: 8px 0 12px; border-radius: 8px; background: var(--surface); }
