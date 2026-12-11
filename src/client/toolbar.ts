@@ -131,11 +131,17 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
 
   // ソフトウェアキーボードの直上へ追従
   const vv = window.visualViewport;
+  let lastOffset = -1;
+  let lastView: EditorView | null = null;
   const reposition = () => {
     const offset = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    // キーボードの高さが変わらないときは、選択の操作中にエディタを更新しない
+    const view = getView();
+    if (offset === lastOffset && view === lastView) return;
+    lastOffset = offset;
+    lastView = view;
     el.style.transform = offset ? `translateY(${-offset}px)` : "";
     document.documentElement.style.setProperty("--kb", `${offset}px`);
-    const view = getView();
     if (view) view.setProps({ scrollMargin: { top: 64, bottom: offset + 72, left: 0, right: 0 } });
   };
   vv?.addEventListener("resize", reposition);
