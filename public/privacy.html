@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>プライバシーポリシー | docshare</title>
+    <meta name="description" content="docshare で扱う情報と、その使い方。" />
+    <script src="/theme-init.js"></script>
+    <!-- 紹介ページと同じ見た目を使う。このページでは外部の書体（Google Fonts）は読み込まない -->
+    <link rel="stylesheet" href="/about.css" />
+    <link rel="stylesheet" href="/privacy.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/">docshare</a>
+      <a class="btn small" href="/">使ってみる</a>
+    </header>
+
+    <main class="policy">
+      <h1>プライバシーポリシー</h1>
+      <p class="updated">最終更新日：2026年12月14日</p>
+      <p>docshare（以下「本サービス」）は、yama3394（以下「運営者」）が提供する、リンクを知っている人が一緒に書けるメモのサービスです。本ポリシーでは、本サービスで扱う情報と、その使い方を説明します。</p>
+
+      <h2>1. 扱う情報</h2>
+      <h3>1-1. 利用者が入力する情報</h3>
+      <ul>
+        <li><b>名前</b>：初めて使うときに登録する表示名です。編集履歴や、文書を「完了」にした人の表示に使います。</li>
+        <li><b>文書の内容</b>：本文、文書名、チェックボックスの状態、リンクなどです。</li>
+        <li><b>写真</b>：文書に貼った写真です。送る前にブラウザで縮小して描き直すため、撮影日時や撮影場所などの付加情報は運営者に届きません。</li>
+      </ul>
+      <h3>1-2. 自動的に記録される情報</h3>
+      <ul>
+        <li><b>利用者 ID と合言葉</b>：名前の登録時に、ブラウザがランダムな利用者 ID と合言葉を作ります。運営者が保存するのは、利用者 ID と、合言葉を変換した値（ハッシュ）だけです。合言葉そのものは保存しません。</li>
+        <li><b>編集の記録</b>：誰（利用者 ID）が、いつ、文書のどこを変えたかを、編集履歴として保存します。写真には、送った人の利用者 ID を記録します。</li>
+        <li><b>IP アドレス</b>：短時間に大量の操作が行われることを防ぐため、文書の作成、名前の登録、写真の送信、接続の回数を IP アドレスごとに数えます。数えるための一時的な記録で、文書や名前とは結び付けて保存しません。</li>
+      </ul>
+      <h3>1-3. 利用者の端末にだけ保存される情報</h3>
+      <p>次の情報は利用者のブラウザ（localStorage）に保存され、運営者には送られません。</p>
+      <ul>
+        <li>利用者 ID と合言葉（本人として編集するために使います）</li>
+        <li>「自分の文書」に追加した文書と、自分で作った文書の一覧</li>
+        <li>その端末で最近開いた文書の一覧</li>
+        <li>ライト・ダーク表示の選択</li>
+      </ul>
+      <p>本サービスは Cookie を使いません。広告や、閲覧の分析のためのツールも使いません。</p>
+
+      <h2>2. 使い方</h2>
+      <p>扱う情報は、次の目的にだけ使います。</p>
+      <ol>
+        <li>文書の保存・同期・表示、編集履歴の表示、過去の版への復元</li>
+        <li>名前の表示と、本人確認（名前の変更、編集の受け付け）</li>
+        <li>荒らしや過度な負荷の防止（回数の制限など）</li>
+        <li>不具合の調査と、サービスの改善</li>
+      </ol>
+
+      <h2>3. 文書は「リンクを知っている人」に公開されます</h2>
+      <ul>
+        <li>文書は、リンク（URL）を知っている人なら誰でも、ログインせずに読み書きできます。閲覧だけの共有や、相手ごとの権限の設定はありません。</li>
+        <li>編集履歴に表示される名前や、過去の版の内容も、同じくリンクを知っている人なら見られます。</li>
+        <li>文書のページは、検索エンジンに載らないよう設定しています（noindex）。ただし、リンクが他の場所に貼られた場合などに、第三者に読まれることまでは防げません。</li>
+        <li>リンクを AI サービス（Claude、ChatGPT、Gemini など）に渡すと、そのサービスが本文を読み取ります。読み取られた内容の扱いは、各 AI サービスの方針に従います。</li>
+        <li>文書から外部サイトへ移るとき、文書の URL が相手に伝わらないようにしています（リファラーを送らない設定）。</li>
+      </ul>
+      <p class="caution">パスワードや個人を特定できる情報など、人に見られて困ることは書かないでください。</p>
+
+      <h2>4. 保存期間と削除</h2>
+      <ul>
+        <li><b>文書</b>：作成後、期間を決めずに保存します。</li>
+        <li><b>アーカイブ</b>：文書が「完了」にされたとき、または最後の更新から 30 日たったとき、その文書は読み取り専用になります。その時点の最新版だけを残し、編集履歴と、最新版で使っていない写真を削除します。</li>
+        <li><b>名前</b>：登録後、期間を決めずに保存します。</li>
+        <li>本サービスの画面からは、文書や名前を削除する機能を提供していません。削除を希望する場合は、6 の窓口に連絡してください。内容を確認したうえで対応します。</li>
+      </ul>
+
+      <h2>5. 外部への委託と送信</h2>
+      <p>本サービスは、運営者が自分でサーバーを持たず、次の外部サービスを使って動いています。</p>
+      <ul>
+        <li><b>Cloudflare, Inc.（アメリカ合衆国）</b>：本サービスの配信、文書・名前・写真の保存、回数制限に使います（Cloudflare Workers、Durable Objects、D1、R2）。データは、Cloudflare が日本国外に持つ設備に保存・処理されることがあります。Cloudflare の個人情報の扱いは <a href="https://www.cloudflare.com/privacypolicy/">https://www.cloudflare.com/privacypolicy/</a> を参照してください。</li>
+        <li><b>Google LLC（アメリカ合衆国）</b>：紹介ページ（/about）だけで、文字の書体（Google Fonts）を読み込みます。このとき、閲覧者の IP アドレスなどが Google に送られます。文書のページとこのページでは使いません。Google の個人情報の扱いは <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a> を参照してください。</li>
+      </ul>
+      <p>アメリカ合衆国の個人情報保護の制度については、個人情報保護委員会がまとめている情報（<a href="https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku">https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku</a>）を参照してください。</p>
+      <p>法令に基づく場合を除き、運営者が扱う情報を、本人の同意なく第三者に提供することはありません。</p>
+
+      <h2>6. 問い合わせ窓口</h2>
+      <p>本ポリシーや、情報の確認・訂正・削除についての問い合わせは、GitHub の Issues で受け付けます。</p>
+      <p><a href="https://github.com/yamadaniel/docshare/issues">https://github.com/yamadaniel/docshare/issues</a></p>
+      <p class="caution">Issues は誰でも読めます。文書のリンク（URL）をそのまま書くと、その文書を誰でも読み書きできるようになります。削除の依頼では、リンク全体ではなく、文書名と、リンクの <code>/d/</code> に続く文字の先頭 8 文字だけを書いてください。</p>
+
+      <h2>7. 変更</h2>
+      <p>本ポリシーは、サービスの内容や法令の変更にあわせて改めることがあります。変更した場合は、このページの最終更新日を書き換えて知らせます。</p>
+    </main>
+
+    <footer>
+      <p><a href="/about">docshare とは</a></p>
+    </footer>
+  </body>
+</html>

@@ -10,3 +10,9 @@
 
 /about.html
   ! X-Robots-Tag
+
+/privacy
+  ! X-Robots-Tag
+
+/privacy.html
+  ! X-Robots-Tag

@@ -11,6 +11,7 @@ import { schema } from "../shared/schema";
 import { confirmModal, nameModal, promptModal } from "./modal";
 import type { ArchiveInfo } from "../shared/messages";
 import { removeRecent, touchRecent } from "./recent";
+import { isCreated, isSaved, markCreated, saveDoc, unsaveDoc, updateSavedTitle } from "./saved";
 import { DocConnection } from "./sync";
 import { createThemeToggle } from "./theme";
 import { clearUser, renameUser, type User } from "./user";
@@ -68,6 +69,19 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     nameChip,
   );
   const banner = h("div", { class: "status-banner", role: "status", hidden: true }, "オフライン。再接続中…");
+  // リンクから開いた文書（この端末で作っておらず、まだ追加していない文書）にだけ出す
+  const saveBtn = h("button", { class: "btn primary small", type: "button" }, "自分の文書に追加");
+  const saveBanner = h(
+    "div",
+    { class: "save-banner", hidden: isCreated(docId) || isSaved(docId) },
+    h("p", { class: "save-text" }, "追加すると、トップからいつでも開けます。"),
+    saveBtn,
+  );
+  saveBtn.addEventListener("click", () => {
+    saveDoc(docId, title);
+    saveBanner.hidden = true;
+    toast("自分の文書に追加しました");
+  });
   const archiveText = h("p", { class: "archive-text" });
   const archiveActions = h("div", { class: "archive-actions" });
   const archiveBanner = h("div", { class: "archive-banner", role: "status", hidden: true }, archiveText, archiveActions);
@@ -111,6 +125,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
       if (res.status === 429) throw new Error("混み合っているため、少し待ってから試す");
       if (!res.ok) throw new Error("続きの文書を作れなかった");
       const { docId: next } = (await res.json()) as { docId: string };
+      markCreated(next);
       ctx.navigate(`/d/${next}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "続きの文書を作れなかった");
@@ -127,6 +142,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     if (document.activeElement !== titleInput && pendingTitle === null) titleInput.value = next;
     document.title = `${next || UNTITLED} | docshare`;
     touchRecent(docId, next);
+    updateSavedTitle(docId, next);
   };
 
   const conn = new DocConnection(docId, ctx.getUser, {
@@ -179,6 +195,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     },
     onNotFound() {
       removeRecent(docId);
+      unsaveDoc(docId);
       ctx.showNotFound();
     },
     onUnauthorized() {
@@ -317,7 +334,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     });
   });
 
-  app.replaceChildren(header, banner, archiveBanner, mount, toolbar.el);
+  app.replaceChildren(header, banner, archiveBanner, saveBanner, mount, toolbar.el);
 
   return () => {
     conn.destroy();

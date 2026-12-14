@@ -32,6 +32,8 @@ export const SEND_MAX_WAIT_MS = 2000;
 export const HISTORY_GROUP_MS = 60_000;
 export const HISTORY_PAGE = 50;
 export const RECENT_MAX = 20;
+/** 「自分の文書」に残せる数 */
+export const SAVED_MAX = 200;
 
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 

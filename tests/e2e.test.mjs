@@ -336,12 +336,44 @@ test("最近開いた文書が新しい順に並ぶ", async () => {
   await p.waitForSelector(".editor");
   await p.waitForTimeout(500);
   await p.click(".home-link");
-  await p.waitForSelector(".recent-list");
-  assert.deepEqual(await p.$$eval(".recent-title", (els) => els.map((e) => e.textContent)), ["無題の文書", "買い物リスト"]);
-  await p.click(".recent-link >> nth=1");
+  await p.waitForSelector(".opened-list");
+  assert.deepEqual(await p.$$eval(".opened-list .recent-title", (els) => els.map((e) => e.textContent)), ["無題の文書", "買い物リスト"]);
+  await p.click(".opened-list .recent-link >> nth=1");
   await p.waitForSelector(".editor");
   assert.equal(p.url(), first);
   await close(p);
+});
+
+test("リンクから開いた文書だけ「自分の文書に追加」が出て、トップから開ける", async () => {
+  const { a, b, url } = await pair();
+  await a.fill(".title-input", "共有メモ");
+  await a.keyboard.press("Enter");
+  await b.waitForFunction(() => document.querySelector(".title-input")?.value === "共有メモ");
+  assert.equal(await a.isVisible(".save-banner"), false, "作った人には出ない");
+  assert.equal(await b.isVisible(".save-banner"), true, "リンクから開いた人には出る");
+
+  await b.click(".save-banner .btn");
+  assert.equal(await b.isVisible(".save-banner"), false);
+  await b.reload();
+  await b.waitForSelector(".editor");
+  assert.equal(await b.isVisible(".save-banner"), false, "追加済みなら出ない");
+
+  // トップを開くだけで（リンクを踏まずに）開ける
+  await b.goto(new URL("/", url).href);
+  await b.waitForSelector(".saved-list");
+  assert.deepEqual(await b.$$eval(".saved-list .recent-title", (els) => els.map((e) => e.textContent)), ["共有メモ"]);
+  await b.click(".saved-list .recent-link");
+  await b.waitForURL(url);
+  await b.waitForSelector(".editor");
+
+  await a.click(".home-link");
+  await a.waitForSelector(".saved-list");
+  assert.deepEqual(await a.$$eval(".saved-list .recent-title", (els) => els.map((e) => e.textContent)), ["共有メモ"], "作った文書は自動で入る");
+
+  await b.click(".home-link");
+  await b.click(".saved-remove");
+  await b.waitForSelector(".saved-section .empty-note");
+  await close(a, b);
 });
 
 test("ダークモードに追従する", async () => {

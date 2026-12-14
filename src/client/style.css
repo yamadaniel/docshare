@@ -338,6 +338,25 @@ a.btn.primary { color: var(--accent-fg); }
 .recent-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent-time { flex: none; color: var(--muted); font-size: 13px; }
 .empty-note { color: var(--muted); font-size: 14px; }
+.saved-list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.saved-list .recent-link { flex: 1; min-width: 0; border-bottom: 0; }
+.saved-remove { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 20px; }
+
+/* リンクから開いた文書に出す「自分の文書に追加」 */
+.save-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+  text-align: center;
+}
+.save-banner[hidden] { display: none; }
+.save-text { margin: 0; color: var(--muted); }
 .about-link { margin-top: 32px; font-size: 14px; }
 .about-link a { color: var(--muted); }
 .home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
