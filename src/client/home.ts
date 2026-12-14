@@ -2,6 +2,7 @@ import { h, toast } from "./dom";
 import { nameModal } from "./modal";
 import type { PageContext } from "./docPage";
 import { loadRecent } from "./recent";
+import { loadSaved, markCreated, unsaveDoc } from "./saved";
 import { createThemeToggle } from "./theme";
 import { renameUser } from "./user";
 
@@ -39,12 +40,49 @@ export function renderHome(app: HTMLElement, ctx: PageContext, navigate: (path: 
       if (res.status === 429) throw new Error("作成が多すぎる。少し待ってから再試行");
       if (!res.ok) throw new Error("作成に失敗した");
       const { docId } = (await res.json()) as { docId: string };
+      markCreated(docId);
       navigate(`/d/${docId}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "作成に失敗した");
       newBtn.disabled = false;
     }
   });
+
+  const docLink = (docId: string, title: string, time: number) =>
+    h(
+      "a",
+      { class: "recent-link", href: `/d/${docId}` },
+      h("span", { class: "recent-title" }, title || "無題の文書"),
+      h("span", { class: "recent-time" }, formatDate(time)),
+    );
+
+  /** 「自分の文書」。外すボタンつき */
+  const savedSection = h("div", { class: "saved-section" });
+  const renderSaved = () => {
+    const saved = loadSaved();
+    savedSection.replaceChildren(
+      saved.length
+        ? h(
+            "ul",
+            { class: "recent-list saved-list" },
+            ...saved.map((d) => {
+              const remove = h(
+                "button",
+                { class: "saved-remove", type: "button", title: "自分の文書から外す", "aria-label": `「${d.title || "無題の文書"}」を自分の文書から外す` },
+                "×",
+              );
+              remove.addEventListener("click", () => {
+                unsaveDoc(d.docId);
+                renderSaved();
+                toast("自分の文書から外しました");
+              });
+              return h("li", null, docLink(d.docId, d.title, d.savedAt), remove);
+            }),
+          )
+        : h("p", { class: "empty-note" }, "リンクから開いた文書は「自分の文書に追加」で、ここに残せます。"),
+    );
+  };
+  renderSaved();
 
   const recent = loadRecent();
   app.replaceChildren(
@@ -53,23 +91,14 @@ export function renderHome(app: HTMLElement, ctx: PageContext, navigate: (path: 
       { class: "page" },
       h("div", { class: "home-head" }, h("h1", null, "docshare"), h("div", { class: "home-actions" }, themeToggle.el, nameChip)),
       newBtn,
+      h("h2", { class: "section-title" }, "自分の文書"),
+      savedSection,
       h("h2", { class: "section-title" }, "最近開いた文書"),
       recent.length
         ? h(
             "ul",
-            { class: "recent-list" },
-            ...recent.map((d) =>
-              h(
-                "li",
-                null,
-                h(
-                  "a",
-                  { class: "recent-link", href: `/d/${d.docId}` },
-                  h("span", { class: "recent-title" }, d.title || "無題の文書"),
-                  h("span", { class: "recent-time" }, formatDate(d.openedAt)),
-                ),
-              ),
-            ),
+            { class: "recent-list opened-list" },
+            ...recent.map((d) => h("li", null, docLink(d.docId, d.title, d.openedAt))),
           )
         : h("p", { class: "empty-note" }, "まだ文書を開いていない。"),
       h("p", { class: "about-link" }, h("a", { href: "/about", "data-reload": "" }, "docshare とは")),

@@ -52,6 +52,19 @@ test("セキュリティヘッダー", async () => {
   assert.equal(res.headers.get("referrer-policy"), "no-referrer");
 });
 
+test("プライバシーポリシーは紹介ページからたどれ、検索エンジンに載せる", async () => {
+  const about = await (await api("/about")).text();
+  assert.match(about, /<a href="\/privacy">プライバシーポリシー<\/a>/);
+  const res = await api("/privacy");
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("x-robots-tag"), null);
+  assert.match(res.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+  const html = await res.text();
+  assert.match(html, /<h1>プライバシーポリシー<\/h1>/);
+  assert.doesNotMatch(html, /fonts\.googleapis\.com/, "外部の書体は読み込まない");
+  assert.equal((await api("/privacy.css")).status, 200);
+});
+
 test("文書 ID は 22 文字の base62", async () => {
   const docId = await createDoc();
   assert.match(docId, /^[0-9A-Za-z]{22}$/);

@@ -8,6 +8,8 @@
 - 表示：ヘッダーの ☀ / ● でライト・ダークを切り替える（端末に保存）。選ぶまでは OS の設定に従う
 - AI からの読み取り：`/d/{docId}` の HTML には本文がサーバー側で埋め込まれる。JavaScript を実行しない読み手（Claude・ChatGPT・Gemini などの URL 読み取り）にも中身が見える
 - 紹介ページ：`/about`（静的 HTML。トップの「docshare とは」から開く。名前登録なしで読める。ここだけ `noindex` を付けず検索エンジンに載せる）
+- 自分の文書：リンクから開いた文書（この端末で作っておらず、まだ追加していない文書）には「自分の文書に追加」が出る。追加した文書と、この端末で作った文書はトップの「自分の文書」に並び、リンクを踏まずに開ける。「最近開いた文書」と違って件数で押し出されない（端末の localStorage に保存。サーバーには送らない）
+- プライバシーポリシー：`/privacy`（静的 HTML。紹介ページのフッターからリンク）
 - 同期：prosemirror-collab。文書ごとに 1 つの Durable Object（DocRoom）が編集を確定・保存する
 - IME：変換中の未確定の文字は送らず、確定してから送る。変換中に届いた相手の編集も、確定後に反映する（変換が途切れないように）
 - 履歴：編集はすべてリビジョンとして編集者付きで保存。任意の版に戻せる
@@ -129,8 +131,9 @@ src/shared      schema、WebSocket メッセージ型、定数（フロントと
 src/worker      Worker エントリ、API ルーティング、レート制限、本文のサーバー側描画
 src/worker/do   DocRoom（Durable Object）
 migrations      D1 マイグレーション
-public/_headers 静的ファイルのセキュリティヘッダー（CSP など。/about だけ X-Robots-Tag を外す）
+public/_headers 静的ファイルのセキュリティヘッダー（CSP など。/about と /privacy だけ X-Robots-Tag を外す）
 public/about.*  紹介ページ（HTML・CSS・JS）
+public/privacy.* プライバシーポリシー（色やバーは about.css を共用）
 public/theme-init.js 選んだテーマを描画前に適用する（トップと紹介ページで共用）
 public/favicon.* アイコン（apple-touch-icon.png も）
 public/about-img 紹介ページの写真（ぱくたそのフリー素材。S サイズ相当に縮小し、ロゴをぼかしている。finger-*.webp は写真から手だけを切り抜いたもの）
@@ -151,6 +154,7 @@ tests           試験（npm test）
 | GET | /api/images/{docId}/{imageId} | 写真を返す |
 | GET | /api/docs/{docId}/ws | WebSocket（DocRoom へ転送） |
 | GET | /about | 紹介ページ（静的 HTML） |
+| GET | /privacy | プライバシーポリシー（静的 HTML） |
 | GET | /d/{docId} | 文書画面。本文を埋め込んだ HTML を返す（存在しない文書は 404） |
 
 WebSocket のメッセージ型は `src/shared/messages.ts` を参照。

@@ -1,0 +1,12 @@
+/* プライバシーポリシー。色・バー・フッターは about.css を使う */
+.policy { max-width: 760px; margin: 0 auto; padding: 96px 16px 64px; line-height: 1.85; }
+.policy h1 { margin: 0 0 6px; font-weight: 900; font-size: clamp(28px, 5vw, 40px); line-height: 1.3; }
+.policy .updated { margin: 0 0 28px; color: var(--sub); font-size: 13px; }
+.policy h2 { margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 20px; line-height: 1.4; }
+.policy h3 { margin: 24px 0 6px; font-size: 16px; }
+.policy p, .policy li { font-size: 15px; }
+.policy ul, .policy ol { padding-left: 1.4em; }
+.policy li { margin: 6px 0; }
+.policy a { color: var(--accent); overflow-wrap: anywhere; }
+.policy code { font-size: 14px; padding: 1px 5px; border-radius: 5px; background: var(--paper); }
+.policy .caution { padding: 12px 14px; border-radius: 12px; background: var(--paper); font-weight: 700; }
