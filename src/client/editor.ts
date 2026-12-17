@@ -1,3 +1,4 @@
+// ProseMirror の EditorState / EditorView を作る。キーマップ・入力規則・履歴などのプラグインをここでまとめる。
 import { EditorState, type Plugin, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { Node } from "prosemirror-model";

@@ -1,3 +1,4 @@
+// モーダル（入力・名前登録・確認）。開いている間は背後の画面を操作できなくする。
 import { NAME_MAX } from "../shared/constants";
 import { h, inertApp } from "./dom";
 

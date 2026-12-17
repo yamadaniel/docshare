@@ -1,3 +1,5 @@
+// Worker の入口。/api/* と /d/* を処理し、それ以外は静的ファイル（dist/client）を返す。
+// /d/{docId} は本文を埋め込んだ HTML を返し、文書ごとの処理は DocRoom（Durable Object）に渡す。
 import {
   DOC_ID_RE,
   GLOBAL_CREATE_PER_MINUTE,

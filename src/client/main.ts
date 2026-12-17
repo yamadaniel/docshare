@@ -1,3 +1,5 @@
+// フロントの入口。パスで画面を切り替える SPA（/ はトップ、/d/{docId} は文書、それ以外は 404 表示）。
+// 初回アクセスでは名前を登録させてから描画する。
 import "./style.css";
 import { DOC_ID_RE } from "../shared/constants";
 import { renderDocPage, type PageContext } from "./docPage";

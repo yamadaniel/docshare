@@ -1,3 +1,4 @@
+// 「自分の文書」と、この端末で作った文書の記録。localStorage に保存し、サーバーには送らない。
 import { DOC_ID_RE, SAVED_MAX } from "../shared/constants";
 
 /**

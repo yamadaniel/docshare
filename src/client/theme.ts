@@ -1,3 +1,5 @@
+// ライト・ダークの切り替え。選択は localStorage に保存し、選ぶまでは OS の設定に従う。
+// 描画前の適用は public/theme-init.js が行う。
 import { h } from "./dom";
 
 export type Theme = "light" | "dark";

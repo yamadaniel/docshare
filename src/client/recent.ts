@@ -1,3 +1,4 @@
+// 「最近開いた文書」。localStorage に保存し、件数の上限（RECENT_MAX）を超えた古いものから押し出す。
 import { DOC_ID_RE, RECENT_MAX } from "../shared/constants";
 
 export interface RecentDoc {

@@ -1,3 +1,4 @@
+// IP 単位のレート制限。Rate Limiting バインディングを使い、使えないときは isolate 内の簡易カウンターで代替する。
 import type { Env } from "./env";
 
 export type Scope = "docs" | "users" | "ws" | "images";

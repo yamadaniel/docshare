@@ -1,3 +1,4 @@
+// 文書の ProseMirror schema。フロントと DocRoom の両方で同じものを使う。
 import { Schema } from "prosemirror-model";
 import { IMAGE_SRC_RE, isSafeHref } from "./constants";
 

@@ -1,3 +1,4 @@
+// フロントと DocRoom の間でやり取りするメッセージ（WebSocket）と、履歴 API の応答の型。
 export type StepJSON = Record<string, unknown>;
 export type DocJSON = Record<string, unknown>;
 

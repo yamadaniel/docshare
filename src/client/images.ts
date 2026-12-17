@@ -1,3 +1,4 @@
+// 写真の選択とアップロード。ブラウザで長辺を縮めて WebP（使えなければ JPEG）にしてから送る。
 import { IMAGE_MAX_EDGE, MAX_IMAGE_BYTES } from "../shared/constants";
 import type { User } from "./user";
 

@@ -1,3 +1,4 @@
+// 履歴シート。リビジョンを時間でまとめて一覧にし、任意の版の表示と復元を行う。
 import { DOMSerializer, Node } from "prosemirror-model";
 import { HISTORY_GROUP_MS, HISTORY_PAGE } from "../shared/constants";
 import type { RevisionDocResponse, RevisionListResponse, RevisionSummary } from "../shared/messages";

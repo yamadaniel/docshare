@@ -1,3 +1,5 @@
+// 文書画面。エディタ・ツールバー・履歴・同期（DocConnection）を組み立て、文書名の編集や完了・続きの操作を扱う。
+// 戻り値は画面を離れるときの後始末。
 import type { EditorView } from "prosemirror-view";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { HREF_MAX, TITLE_MAX, normalizeHref, sanitizeTitle } from "../shared/constants";

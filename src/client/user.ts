@@ -1,3 +1,4 @@
+// 利用者の登録情報（userId・secret・名前）。localStorage に保存し、登録と名前変更は /api/users に送る。
 import { SECRET_RE, USER_ID_RE, sanitizeName } from "../shared/constants";
 
 export interface User {

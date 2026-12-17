@@ -1,3 +1,4 @@
+// フロントと Worker で共用する定数（ID の形式・各種上限・間隔）と、入力の検証・整形の関数。
 export const DOC_ID_LENGTH = 22;
 export const DOC_ID_RE = /^[0-9A-Za-z]{22}$/;
 export const USER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

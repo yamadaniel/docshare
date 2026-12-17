@@ -1,3 +1,5 @@
+// 画面下のツールバー（書式・チェックボックス・写真・リンクなど）と、カーソルがリンク上にあるときの操作バー。
+// ソフトウェアキーボードの直上に追従させる。
 import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
 import type { Command } from "prosemirror-state";

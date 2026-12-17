@@ -1,3 +1,5 @@
+// 文書ごとに 1 つの Durable Object。編集（step）を確定して SQLite に保存し、WebSocket で接続中の全員に配る。
+// 履歴・スナップショット・写真の枠・完了とアーカイブ・接続数の制限もここで扱う。
 import { DurableObject } from "cloudflare:workers";
 import { Node, Slice } from "prosemirror-model";
 import { AttrStep, DocAttrStep, ReplaceStep, Step } from "prosemirror-transform";

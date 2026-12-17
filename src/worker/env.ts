@@ -1,3 +1,4 @@
+// Worker のバインディングと環境変数の型（wrangler.jsonc と対応）。
 import type { DocRoom } from "./do/DocRoom";
 
 export interface Env {

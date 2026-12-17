@@ -1,3 +1,4 @@
+// エディタのコマンドと入力規則。チェックボックス（task_list）の切り替え・分割と、リンクの付与・解除・自動リンク化。
 import { Fragment, Slice, type MarkType } from "prosemirror-model";
 import type { Command, EditorState, Transaction } from "prosemirror-state";
 import { ReplaceAroundStep } from "prosemirror-transform";

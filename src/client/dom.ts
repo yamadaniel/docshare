@@ -1,3 +1,4 @@
+// DOM を組み立てる小さな補助（h）と、トースト表示、モーダル用に背後を inert にする処理。
 type Child = Node | string | null | undefined | false;
 
 /** DOM 生成ヘルパー。文字列は必ず textContent 経由で入る（innerHTML は使わない） */

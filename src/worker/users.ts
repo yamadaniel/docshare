@@ -1,3 +1,4 @@
+// 利用者（D1 の users テーブル）の認証と名前の取得。secret はハッシュで照合する。
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");

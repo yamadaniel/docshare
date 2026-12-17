@@ -1,3 +1,5 @@
+// サーバー（DocRoom）との WebSocket 接続。prosemirror-collab で step を送受信し、切断時は再接続して差分を取り直す。
+// IME の変換中は送受信の反映を確定まで待つ。
 import { collab, getVersion, receiveTransaction, sendableSteps } from "prosemirror-collab";
 import { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";

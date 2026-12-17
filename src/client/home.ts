@@ -1,3 +1,4 @@
+// トップ画面。新しい文書の作成、「自分の文書」と「最近開いた文書」の一覧を出す。
 import { h, toast } from "./dom";
 import { nameModal } from "./modal";
 import type { PageContext } from "./docPage";
