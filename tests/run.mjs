@@ -1,3 +1,5 @@
+// 試験はコンパイルなしで node から直接実行できるよう JavaScript（.mjs）で書く。
+// サーバーを外から叩く試験で src の型を import しないため、TypeScript にする利点が小さい。
 // テスト用の wrangler dev を起動し、tests/*.test.mjs を順に実行する。
 // 保存先（.wrangler/test-state）とポートを分けるので、普段の開発データには触れない。
 import { spawn, spawnSync } from "node:child_process";

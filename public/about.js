@@ -1,3 +1,5 @@
+// public/ は Vite が変換せずそのまま配信するので、TypeScript ではなく JavaScript で書く。
+// 紹介ページ（about.html）は本体のビルドから切り離した静的ページで、ここはその一部。
 // スクロール位置を各場面の進み具合（0〜1）として CSS 変数 --p に渡す
 (function () {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
