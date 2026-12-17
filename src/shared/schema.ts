@@ -1,3 +1,4 @@
+// 文書の ProseMirror schema。フロントと DocRoom の両方で同じものを使う。
 import { Schema } from "prosemirror-model";
 import { IMAGE_SRC_RE, isSafeHref } from "./constants";
 
@@ -26,11 +27,13 @@ export const schema = new Schema({
     },
     task_item: {
       content: "inline*",
+      // 貼り付けなどで中身を丸ごと入れ替えても、項目としての形を保つ
       defining: true,
       attrs: { checked: { default: false, validate: "boolean" } },
       parseDOM: [
         {
           tag: "li[data-task-item]",
+          // 文字は li の直下ではなく、内側の div（toDOM の task-text）にある
           contentElement: "div",
           getAttrs: (dom) => ({ checked: (dom as unknown as El).getAttribute("data-checked") === "true" }),
         },
@@ -38,6 +41,7 @@ export const schema = new Schema({
       toDOM: (node) => [
         "li",
         { "data-task-item": "", "data-checked": node.attrs.checked ? "true" : "false", class: "task-item" },
+        // チェックボックスの見た目。編集できない部分なのでカーソルは入らない（押したときの処理は commands.ts の handleTaskBoxEvent）
         ["span", { class: "task-box", contenteditable: "false" }],
         ["div", { class: "task-text" }, 0],
       ],
@@ -45,6 +49,7 @@ export const schema = new Schema({
     // 写真。src は「文書 ID/写真 ID」で、このサイトに置いた写真だけを指す（外部の画像は読み込まない）
     image: {
       group: "block",
+      // 中身を持たない 1 つの塊として扱う（カーソルは中に入らない）
       atom: true,
       draggable: false,
       attrs: {
@@ -62,6 +67,7 @@ export const schema = new Schema({
           getAttrs: (dom) => {
             const el = dom as unknown as El;
             const src = el.getAttribute("data-src");
+            // 他のサイトから貼り付けた画像など、このサイトの参照でないものは取り込まない
             if (!src || !IMAGE_SRC_RE.test(src)) return false;
             return { src, width: Number(el.getAttribute("width")) || 0, height: Number(el.getAttribute("height")) || 0 };
           },
@@ -72,6 +78,7 @@ export const schema = new Schema({
         {
           class: "doc-image",
           src: `/api/images/${node.attrs.src}`,
+          // 貼り付けで読み直すときは、表示用の src ではなく data-src から参照を取り出す（parseDOM）
           "data-src": node.attrs.src,
           ...(node.attrs.width && node.attrs.height ? { width: node.attrs.width, height: node.attrs.height } : {}),
           alt: "",
@@ -92,6 +99,7 @@ export const schema = new Schema({
     strong: {
       parseDOM: [
         { tag: "strong" },
+        // font-weight: normal の <b>（Google ドキュメントが本文全体を包むもの）は太字にしない
         { tag: "b", getAttrs: (dom) => (dom as unknown as El).style.fontWeight !== "normal" && null },
         { style: "font-weight", getAttrs: (v) => /^(bold(er)?|[5-9]\d{2,})$/.test(v as string) && null },
       ],

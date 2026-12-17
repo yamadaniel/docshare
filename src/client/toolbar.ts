@@ -1,3 +1,5 @@
+// 画面下のツールバー（書式・チェックボックス・写真・リンクなど）と、カーソルがリンク上にあるときの操作バー。
+// ソフトウェアキーボードの直上に追従させる。
 import type { EditorView } from "prosemirror-view";
 import { toggleMark } from "prosemirror-commands";
 import type { Command } from "prosemirror-state";
@@ -65,6 +67,7 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
       const view = getView();
       if (view) command(view.state, view.dispatch, view);
     });
+    // 押下状態（active）を、カーソル位置の書式に合わせて更新する
     updaters.push((view) => {
       const on = active(view);
       btn.classList.toggle("active", on);
@@ -101,6 +104,7 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
     }),
   );
   updaters.push((view) => {
+    // エディタにフォーカスがないとき（文書名の入力中など）は出さない
     const link = view.hasFocus() ? linkAt(view.state) : null;
     linkBar.hidden = !link;
     if (link) linkUrl.textContent = link.href.replace(/^https?:\/\//, "");
@@ -134,6 +138,7 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
   let lastOffset = -1;
   let lastView: EditorView | null = null;
   const reposition = () => {
+    // ウィンドウの高さと見えている範囲の差をキーボードの高さとみなす。visualViewport がなければ追従しない
     const offset = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
     // キーボードの高さが変わらないときは、選択の操作中にエディタを更新しない
     const view = getView();
@@ -141,7 +146,9 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
     lastOffset = offset;
     lastView = view;
     el.style.transform = offset ? `translateY(${-offset}px)` : "";
+    // 本文の下の余白やトーストの位置も、CSS 変数 --kb でキーボードの分だけ上げる
     document.documentElement.style.setProperty("--kb", `${offset}px`);
+    // カーソルへスクロールするとき、ヘッダーとツールバー・キーボードに隠れない余白を取る
     if (view) view.setProps({ scrollMargin: { top: 64, bottom: offset + 72, left: 0, right: 0 } });
   };
   vv?.addEventListener("resize", reposition);
@@ -154,6 +161,7 @@ export function createToolbar(getView: () => EditorView | null, handlers: Handle
       for (const u of updaters) u(view);
     },
     setReadOnly(readOnly) {
+      // 履歴と共有は読み取り専用でも使える
       for (const btn of [...formatButtons, imageBtn]) btn.disabled = readOnly;
       closeBtn.hidden = readOnly;
       if (readOnly) linkBar.hidden = true;

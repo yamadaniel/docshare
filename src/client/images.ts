@@ -1,3 +1,4 @@
+// 写真の選択とアップロード。ブラウザで長辺を縮めて WebP（使えなければ JPEG）にしてから送る。
 import { IMAGE_MAX_EDGE, MAX_IMAGE_BYTES } from "../shared/constants";
 import type { User } from "./user";
 
@@ -14,6 +15,7 @@ export function pickImage(): Promise<File | null> {
     input.type = "file";
     input.accept = "image/*";
     input.addEventListener("change", () => resolve(input.files?.[0] ?? null), { once: true });
+    // 選ばずに閉じたとき
     input.addEventListener("cancel", () => resolve(null), { once: true });
     input.click();
   });
@@ -26,10 +28,12 @@ export function pickImage(): Promise<File | null> {
 async function shrink(file: File): Promise<{ blob: Blob; width: number; height: number }> {
   let bitmap: ImageBitmap;
   try {
+    // 撮影時の向き（EXIF）に合わせて回転して読み込む
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
     throw new Error("この形式の写真は読み込めない");
   }
+  // 小さい写真は拡大しない
   const scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -43,6 +47,7 @@ async function shrink(file: File): Promise<{ blob: Blob; width: number; height: 
   g.fillRect(0, 0, width, height);
   g.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
+  // WebP から順に試し、上限（MAX_IMAGE_BYTES）に収まった最初の形式を使う
   for (const [type, quality] of [
     ["image/webp", 0.82],
     ["image/jpeg", 0.85],
@@ -70,6 +75,7 @@ export async function uploadImage(docId: string, user: User, file: File): Promis
     headers: { "Content-Type": blob.type, "X-User-Id": user.userId, "X-User-Secret": user.secret },
     body: blob,
   });
+  // 失敗時は JSON の error で理由が返る。JSON でなければ汎用の文言にする
   const data = (await res.json().catch(() => ({}))) as { src?: string; error?: string };
   if (!res.ok || !data.src) throw new Error(ERRORS[data.error ?? ""] ?? "写真を送れなかった");
   return { src: data.src, width, height };

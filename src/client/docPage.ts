@@ -1,3 +1,5 @@
+// 文書画面。エディタ・ツールバー・履歴・同期（DocConnection）を組み立て、文書名の編集や完了・続きの操作を扱う。
+// 戻り値は画面を離れるときの後始末。
 import type { EditorView } from "prosemirror-view";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { HREF_MAX, TITLE_MAX, normalizeHref, sanitizeTitle } from "../shared/constants";
@@ -100,12 +102,14 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
         ? `${next.name || "誰か"}さんが完了にした文書。読み取り専用。`
         : "30 日間更新がなかったため、読み取り専用になった。";
     const actions: HTMLElement[] = [];
+    // 続きの文書はすでにある：作り直さず、そちらへ案内する
     if (next.successor) {
       actions.push(h("a", { class: "btn primary small", href: `/d/${next.successor}` }, "続きの文書を開く"));
     } else {
       const cont = h("button", { class: "btn primary small", type: "button" }, "続きを新しい文書で");
       cont.addEventListener("click", () => void continueDoc(cont));
       actions.push(cont);
+      // 取り消せるのは自分で完了にした文書だけ（期限切れは取り消せない）
       if (next.reason === "manual" && next.userId === ctx.getUser().userId) {
         const reopen = h("button", { class: "btn small", type: "button" }, "完了を取り消す");
         reopen.addEventListener("click", () => {
@@ -125,6 +129,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
       if (res.status === 429) throw new Error("混み合っているため、少し待ってから試す");
       if (!res.ok) throw new Error("続きの文書を作れなかった");
       const { docId: next } = (await res.json()) as { docId: string };
+      // 作った文書として記録し、「自分の文書に追加」を出さないようにする
       markCreated(next);
       ctx.navigate(`/d/${next}`);
     } catch (err) {
@@ -147,6 +152,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
 
   const conn = new DocConnection(docId, ctx.getUser, {
     createView(state) {
+      // 接続後の最初の init で、仮表示（埋め込み本文や「読み込み中…」）をエディタに置き換える
       mount.replaceChildren();
       view = createView(mount, {
         state,
@@ -160,6 +166,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     onInit(msg) {
       applyTitle(msg.title);
       applyArchive(msg.archive);
+      // オフライン中に変えた文書名があれば、再接続したここで送る。サーバーと同じなら送らない
       if (pendingTitle !== null) {
         const next = pendingTitle;
         pendingTitle = null;
@@ -169,6 +176,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     },
     onStatus(next) {
       presence.classList.toggle("online", next);
+      // 一度も接続できていない（view がない）間は「読み込み中…」が出ているので、オフライン表示は出さない
       banner.hidden = next || !view;
     },
     onTitle(next) {
@@ -194,6 +202,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
       historySheet.refresh();
     },
     onNotFound() {
+      // 存在しない文書：端末に残っている一覧からも消す
       removeRecent(docId);
       unsaveDoc(docId);
       ctx.showNotFound();
@@ -257,6 +266,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
       toast("写真を送っている…");
       try {
         const { src, width, height } = await uploadImage(docId, ctx.getUser(), file);
+        // 送っている間に読み取り専用になっていたら、写真は置かない
         const v = view;
         if (!v || archive) return;
         const tr = v.state.tr.replaceSelectionWith(schema.nodes.image.create({ src, width, height }));
@@ -283,6 +293,7 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
     },
     async onShare() {
       const url = `${location.origin}/d/${docId}`;
+      // 共有シートが使える端末（主にスマホ）ではそちらを使い、使えなければリンクをコピーする
       if (navigator.share) {
         try {
           await navigator.share({ title: title || UNTITLED, url });
@@ -305,11 +316,13 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
   });
   titleInput.addEventListener("blur", () => {
     const next = sanitizeTitle(titleInput.value);
+    // 空白だけなどで文書名として使えない：入力前の値に戻す
     if (next === null) {
       titleInput.value = pendingTitle ?? title;
       return;
     }
     titleInput.value = next;
+    // 変わっていなければ送らない
     if (next === (pendingTitle ?? title)) return;
     if (conn.sendTitle(next)) {
       pendingTitle = null;
@@ -329,11 +342,13 @@ export function renderDocPage(app: HTMLElement, docId: string, ctx: PageContext)
         const next = await renameUser(ctx.getUser(), name);
         ctx.setUser(next);
         nameChip.textContent = next.name;
+        // 同じ文書を開いている人の表示（履歴の名前など）を更新させる
         conn.sendRename();
       },
     });
   });
 
+  // 仮表示の埋め込み本文は mount の中へ移してあるので、ここで画面全体を置き換えてよい
   app.replaceChildren(header, banner, archiveBanner, saveBanner, mount, toolbar.el);
 
   return () => {

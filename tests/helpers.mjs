@@ -42,7 +42,9 @@ export function openWs(docId, ip = uniqueIp()) {
     });
     const queue = [];
     const waiters = [];
+    // 閉じられたときのコード（4401 など）を試験から確かめられるよう残す
     ws.closeCode = null;
+    // 待っている next があれば渡し、なければ溜めておく
     ws.onmessage = (e) => {
       const w = waiters.shift();
       if (w) w(e.data);
@@ -58,6 +60,7 @@ export function openWs(docId, ip = uniqueIp()) {
       new Promise((r) => {
         if (queue.length) return r(parse(queue.shift()));
         const t = setTimeout(() => {
+          // 時間切れの待ち手は外し、あとから届くメッセージを横取りしないようにする
           waiters.splice(waiters.indexOf(f), 1);
           r({ type: "TIMEOUT" });
         }, ms);
@@ -77,6 +80,7 @@ export function openWs(docId, ip = uniqueIp()) {
     ws.sendJson = (o) => ws.send(J(o));
   });
 }
+// サーバーは ping に文字列の "pong" で応答する（JSON ではない）
 const parse = (d) => (d === "pong" ? { type: "pong" } : JSON.parse(d));
 
 export async function hello(docId, user) {
@@ -99,6 +103,7 @@ export const insertText = (pos, text) => ({
 
 let browser = null;
 export async function launch() {
+  // ブラウザは 1 つを使い回し、ページごとにコンテキストを分ける
   browser ??= await chromium.launch();
   return browser;
 }
@@ -114,6 +119,7 @@ export async function openAs(name, path = "/", opts = {}) {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+    // ページごとに別の IP を名乗り、レート制限を共有しない
     extraHTTPHeaders: { "CF-Connecting-IP": uniqueIp() },
     ...opts,
   });
@@ -133,6 +139,7 @@ export const editorText = (page) => page.$eval(".editor", (e) => e.textContent);
 /** ローカル D1 に SQL を実行する（障害の再現用） */
 export function d1Local(sql) {
   const args = ["wrangler", "d1", "execute", "docshare", "--local", "--command", sql];
+  // 試験用の wrangler dev と同じ保存先を指す
   if (PERSIST_DIR) args.push("--persist-to", PERSIST_DIR);
   execFileSync("npx", args, { stdio: "pipe" });
 }

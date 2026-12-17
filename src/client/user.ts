@@ -1,3 +1,4 @@
+// 利用者の登録情報（userId・secret・名前）。localStorage に保存し、登録と名前変更は /api/users に送る。
 import { SECRET_RE, USER_ID_RE, sanitizeName } from "../shared/constants";
 
 export interface User {
@@ -39,6 +40,7 @@ function randomSecret(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
+  // 32 バイトを base64url（パディングなし）にする。43 文字になり SECRET_RE と一致する
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -52,6 +54,7 @@ function errorText(status: number): string {
 export async function registerUser(rawName: string): Promise<User> {
   const name = sanitizeName(rawName);
   if (!name) throw new Error(errorText(400));
+  // userId と secret は端末で作り、サーバーに登録させる（サーバーは secret をハッシュにして保存する）
   const user: User = { userId: crypto.randomUUID(), secret: randomSecret(), name };
   let res: Response;
   try {

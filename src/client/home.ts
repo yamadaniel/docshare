@@ -1,3 +1,4 @@
+// トップ画面。新しい文書の作成、「自分の文書」と「最近開いた文書」の一覧を出す。
 import { h, toast } from "./dom";
 import { nameModal } from "./modal";
 import type { PageContext } from "./docPage";
@@ -34,12 +35,14 @@ export function renderHome(app: HTMLElement, ctx: PageContext, navigate: (path: 
   const themeToggle = createThemeToggle();
   const newBtn = h("button", { class: "btn primary new-btn", type: "button" }, "新しい文書");
   newBtn.addEventListener("click", async () => {
+    // 二重に作らないよう、結果が出るまで押せなくする
     newBtn.disabled = true;
     try {
       const res = await fetch("/api/docs", { method: "POST" });
       if (res.status === 429) throw new Error("作成が多すぎる。少し待ってから再試行");
       if (!res.ok) throw new Error("作成に失敗した");
       const { docId } = (await res.json()) as { docId: string };
+      // この端末で作った文書として記録する（「自分の文書」に入り、「自分の文書に追加」は出ない）
       markCreated(docId);
       navigate(`/d/${docId}`);
     } catch (err) {
@@ -101,8 +104,10 @@ export function renderHome(app: HTMLElement, ctx: PageContext, navigate: (path: 
             ...recent.map((d) => h("li", null, docLink(d.docId, d.title, d.openedAt))),
           )
         : h("p", { class: "empty-note" }, "まだ文書を開いていない。"),
+      // 紹介ページは SPA の外の静的 HTML なので、data-reload でページごと読み込む
       h("p", { class: "about-link" }, h("a", { href: "/about", "data-reload": "" }, "docshare とは")),
     ),
   );
+  // 画面を離れるとき、テーマ変更の通知を止める
   return () => themeToggle.destroy();
 }

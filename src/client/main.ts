@@ -1,3 +1,5 @@
+// フロントの入口。パスで画面を切り替える SPA（/ はトップ、/d/{docId} は文書、それ以外は 404 表示）。
+// 初回アクセスでは名前を登録させてから描画する。
 import "./style.css";
 import { DOC_ID_RE } from "../shared/constants";
 import { renderDocPage, type PageContext } from "./docPage";
@@ -39,6 +41,7 @@ function route(): void {
   cleanup?.();
   cleanup = null;
   const path = location.pathname;
+  // /d/{docId}（末尾の / は任意）。docId の形式が合わなければ 404 にする
   const m = /^\/d\/([^/]+)\/?$/.exec(path);
   if (path === "/") cleanup = renderHome(app, ctx, navigate);
   else if (m && DOC_ID_RE.test(m[1])) cleanup = renderDocPage(app, m[1], ctx);
@@ -53,12 +56,14 @@ function navigate(path: string): void {
 // 同一オリジンのリンクは SPA 内遷移にする
 document.addEventListener("click", (e) => {
   const a = (e.target as HTMLElement).closest?.("a");
+  // target 指定・data-reload（SPA の外の静的ページ）・修飾キー付きのクリックなどはブラウザに任せる
   if (!a || a.target || a.hasAttribute("data-reload") || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const url = new URL(a.href, location.href);
   if (url.origin !== location.origin) return;
   e.preventDefault();
   navigate(url.pathname);
 });
+// ブラウザの戻る・進むでも、同じ振り分けで描き直す
 window.addEventListener("popstate", route);
 
 async function start(): Promise<void> {

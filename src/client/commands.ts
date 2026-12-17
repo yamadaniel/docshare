@@ -1,3 +1,4 @@
+// エディタのコマンドと入力規則。チェックボックス（task_list）の切り替え・分割と、リンクの付与・解除・自動リンク化。
 import { Fragment, Slice, type MarkType } from "prosemirror-model";
 import type { Command, EditorState, Transaction } from "prosemirror-state";
 import { ReplaceAroundStep } from "prosemirror-transform";
@@ -17,11 +18,13 @@ export function convertLines(tr: Transaction, makeTask?: boolean): boolean {
   const { from, to } = tr.selection;
   const lines: { pos: number; isTask: boolean }[] = [];
   tr.doc.nodesBetween(from, to, (node, pos) => {
+    // テキストを持つブロック（段落・task_item）を 1 行として集め、その中には潜らない
     if (!node.isTextblock) return true;
     lines.push({ pos, isTask: node.type === task_item });
     return false;
   });
   if (!lines.length) return false;
+  // 1 行でも段落が混じっていればタスク化に揃える
   const toTask = makeTask ?? !lines.every((l) => l.isTask);
 
   // 後ろの行から処理すると、手前の行の位置は変わらない
@@ -76,6 +79,7 @@ export const splitTask: Command = (state, dispatch) => {
   if (dispatch) {
     const tr = state.tr;
     if (!empty) tr.deleteSelection();
+    // 分割後の項目は元のチェック状態を引き継がず、未チェックにする
     tr.split(tr.selection.from, 1, [{ type: task_item, attrs: { checked: false } }]);
     dispatch(tr.scrollIntoView());
   }
@@ -97,12 +101,14 @@ export const insertHardBreak: Command = (state, dispatch) => {
 /** 行頭の `[] `（`[ ] ` も可）で task_item に変換 */
 export const taskInputRule = new InputRule(/^\[ ?\]\s$/, (state, _match, start, end) => {
   if (state.doc.resolve(start).parent.type !== paragraph) return null;
+  // 入力した `[] ` を消してから行をタスクに変える
   const tr = state.tr.delete(start, end);
   return convertLines(tr, true) ? tr : null;
 });
 
 export function markActive(state: EditorState, type: MarkType): boolean {
   const { from, $from, to, empty } = state.selection;
+  // カーソルだけのときは、次に入力する文字に付くマーク（storedMarks）を優先して見る
   if (empty) return !!type.isInSet(state.storedMarks || $from.marks());
   return state.doc.rangeHasMark(from, to, type);
 }
@@ -118,6 +124,7 @@ export function handleTaskBoxEvent(view: EditorView, event: Event): boolean {
   event.preventDefault();
   if (!view.editable) return true;
   const li = target.parentElement!;
+  // li の中身の先頭位置から 1 戻すと task_item ノード自体の位置になる
   const pos = view.posAtDOM(li, 0) - 1;
   const node = pos >= 0 ? view.state.doc.nodeAt(pos) : null;
   if (node?.type === task_item) {
@@ -170,6 +177,7 @@ export function setLink(href: string): Command {
     const { from, to, empty } = state.selection;
     const tr = state.tr;
     const current = linkAt(state);
+    // カーソルがリンク内：そのリンク全体の href を差し替える
     if (empty && current) {
       tr.removeMark(current.from, current.to, link).addMark(current.from, current.to, mark);
     } else if (empty) {
@@ -203,6 +211,7 @@ export const autoLinkRule = new InputRule(/(?:^|\s)((?:https?:\/\/|www\.)\S+)(\s
   if (!href) return null;
   const urlFrom = start + match[0].indexOf(match[1]);
   const urlTo = urlFrom + url.length;
+  // すでにリンクになっている部分は変えない
   if (state.doc.rangeHasMark(urlFrom, urlTo, link)) return null;
   // InputRule は入力された文字（空白）を自分で入れる必要がある
   const tr = state.tr.insertText(match[2], end);
@@ -216,6 +225,7 @@ export function handleLinkPaste(view: EditorView, event: ClipboardEvent): boolea
   if (!/^(https?:\/\/|mailto:)\S+$/i.test(text)) return false;
   const href = normalizeHref(text);
   if (!href) return false;
+  // コードのブロック内では通常の貼り付けにする（現在の schema にはない）
   if (view.state.selection.$from.parent.type.spec.code) return false;
   event.preventDefault();
   return setLink(href)(view.state, view.dispatch);

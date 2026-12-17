@@ -1,3 +1,4 @@
+// 履歴シート。リビジョンを時間でまとめて一覧にし、任意の版の表示と復元を行う。
 import { DOMSerializer, Node } from "prosemirror-model";
 import { HISTORY_GROUP_MS, HISTORY_PAGE } from "../shared/constants";
 import type { RevisionDocResponse, RevisionListResponse, RevisionSummary } from "../shared/messages";
@@ -39,6 +40,7 @@ function groupRevisions(revisions: RevisionSummary[]): Group[] {
   for (const r of revisions) {
     const g = groups[groups.length - 1];
     if (
+      // 本文の編集（steps）どうしだけをまとめる。文書名の変更や復元・完了は 1 件ずつ出す
       g &&
       g.kind === "steps" &&
       r.kind === "steps" &&
@@ -59,6 +61,7 @@ function groupRevisions(revisions: RevisionSummary[]): Group[] {
         title: r.title,
       });
     }
+    // 直前のリビジョンとの間隔で判定する（グループの先頭からではないので、続けて編集している間はまとまり続ける）
     oldest = r.createdAt;
   }
   return groups;
@@ -155,6 +158,7 @@ export function createHistorySheet(opts: Options): HistorySheet {
   }
 
   async function load(reset: boolean): Promise<void> {
+    // 読み込みが重なったときは、最後に始めたものの結果だけを使う
     const seq = ++loadSeq;
     const before = reset || nextBefore === null ? "" : `&before=${nextBefore}`;
     try {
@@ -162,6 +166,7 @@ export function createHistorySheet(opts: Options): HistorySheet {
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as RevisionListResponse;
       if (seq !== loadSeq) return;
+      // reset は先頭から読み直し、そうでなければ「さらに表示」で古い側に足す
       revisions = reset ? data.revisions : [...revisions, ...data.revisions];
       nextBefore = data.nextBefore;
       if (isOpen && !preview) renderList();
@@ -180,12 +185,14 @@ export function createHistorySheet(opts: Options): HistorySheet {
       const res = await fetch(`/api/docs/${opts.docId}/revisions/${g.revId}`);
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as RevisionDocResponse;
+      // 読み込み中に一覧へ戻ったり別の版を開いたりしていたら捨てる
       if (preview !== g) return;
       const doc = Node.fromJSON(schema, data.doc);
       const content = h("div", { class: "preview" });
       content.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
       body.replaceChildren(content);
       body.scrollTop = 0;
+      // 読み取り専用の文書では「この版に戻す」を出さない
       foot.hidden = !opts.canRestore();
     } catch {
       if (preview === g) body.replaceChildren(note("この版を読み込めなかった。"));
@@ -200,6 +207,7 @@ export function createHistorySheet(opts: Options): HistorySheet {
     overlay.remove();
     releaseInert();
     document.removeEventListener("keydown", onKey);
+    // 閉じるアニメーション（.sheet の transition）が終わってから DOM から外す。その間に開き直されたら外さない
     window.setTimeout(() => {
       if (!isOpen) sheet.remove();
     }, 250);
@@ -226,6 +234,7 @@ export function createHistorySheet(opts: Options): HistorySheet {
     open() {
       if (isOpen) return;
       isOpen = true;
+      // エディタからフォーカスを外し、スマホのキーボードを閉じる
       (document.activeElement as HTMLElement | null)?.blur();
       document.body.append(overlay, sheet);
       releaseInert = inertApp();
@@ -239,8 +248,10 @@ export function createHistorySheet(opts: Options): HistorySheet {
       void load(true);
     },
     refresh() {
+      // 閉じている間や版を表示している間は読み直さない（開いたときに読み直す）
       if (!isOpen || preview) return;
       clearTimeout(refreshTimer);
+      // 編集が続くたびに読み直さないよう、少し間をおいてまとめて読み直す
       refreshTimer = window.setTimeout(() => {
         if (isOpen && !preview) void load(true);
       }, 800);

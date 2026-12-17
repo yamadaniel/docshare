@@ -1,3 +1,4 @@
+/* アプリ本体（トップ・文書画面）のスタイル。色は :root と [data-theme] の CSS 変数で切り替える */
 :root {
   --bg: #ffffff;
   --fg: #1c1c1e;

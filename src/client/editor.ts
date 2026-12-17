@@ -1,3 +1,4 @@
+// ProseMirror の EditorState / EditorView を作る。キーマップ・入力規則・履歴などのプラグインをここでまとめる。
 import { EditorState, type Plugin, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { Node } from "prosemirror-model";
@@ -26,6 +27,7 @@ export function createState(doc: Node, extraPlugins: Plugin[] = []): EditorState
     doc,
     plugins: [
       inputRules({ rules: [taskInputRule, autoLinkRule] }),
+      // 独自のキーマップを baseKeymap より前に置き、Enter・Backspace をタスク用の処理で先に受ける
       keymap({
         "Mod-b": toggleMark(schema.marks.strong),
         "Mod-i": toggleMark(schema.marks.em),
@@ -35,10 +37,12 @@ export function createState(doc: Node, extraPlugins: Plugin[] = []): EditorState
         "Mod-y": redo,
         Enter: splitTask,
         "Shift-Enter": insertHardBreak,
+        // 行頭以外では false を返し、baseKeymap の通常の Backspace に回る
         Backspace: chainCommands(unwrapTaskAtStart),
       }),
       keymap(baseKeymap),
       history(),
+      // 同期用の collab プラグインなどは呼び出し側から渡す
       ...extraPlugins,
     ],
   });
@@ -57,6 +61,7 @@ export function createView(mount: HTMLElement, opts: EditorOptions): EditorView 
     state: opts.state,
     attributes: { class: "editor", spellcheck: "false", "aria-label": "本文" },
     handleDOMEvents: {
+      // チェックボックスは mousedown で処理し、既定の動作を止めてフォーカス（キーボードの開閉）を変えない
       mousedown: handleTaskBoxEvent,
       // フォーカスの出入りでツールバー（リンクの操作バー）を更新する
       focus: (v) => {
@@ -79,6 +84,7 @@ export function createView(mount: HTMLElement, opts: EditorOptions): EditorView 
       return false;
     },
     dispatchTransaction(tr) {
+      // 先に state を更新してから通知する（コールバックは更新後の view.state を読む）
       view.updateState(view.state.apply(tr));
       opts.onTransaction?.(tr, view);
       opts.onUpdate?.(view);

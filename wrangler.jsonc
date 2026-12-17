@@ -1,3 +1,4 @@
+// Worker の設定。静的ファイル（dist/client）、DocRoom、レート制限、R2（写真）、D1（利用者）を結びつける。
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "docshare",
