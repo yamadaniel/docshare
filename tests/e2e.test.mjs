@@ -164,7 +164,7 @@ test("写真を選ぶと縮めて送られ、相手の画面にも表示され�
   const { a, b } = await pair();
   await a.click(".editor");
   await a.keyboard.type("旅の写真");
-  // 縦長の大きな写真（3000×2000 の PNG）をブラウザ内で作る
+  // 縦長の大きな写真（2000×3000 の PNG）をブラウザ内で作る
   const png = await a.evaluate(async () => {
     const c = document.createElement("canvas");
     c.width = 2000;
