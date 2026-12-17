@@ -36,6 +36,7 @@ const textOf = (doc) =>
   (J(doc).match(/"text":"([^"]*)"/g) ?? []).map((t) => t.slice(8, -1)).join("");
 
 test("セキュリティヘッダー", async () => {
+  // 静的ファイル（/）と Worker の応答（/d/{docId}）の両方に付く
   for (const [path, status] of [["/", 200], ["/d/abcdefghijklmnopqrstuv", 404]]) {
     const res = await api(path, { headers: { "Sec-Fetch-Mode": "navigate" } });
     assert.equal(res.status, status, path);
@@ -105,19 +106,25 @@ test("step の検証", async () => {
   assert.equal((await s.ws.next()).code, "version_mismatch");
 
   const invalid = async (step) => assert.equal((await s.send([step])).code, "invalid", J(step));
+  // 文書の範囲外
   await invalid(insertText(999, "x"));
+  // 写真の src が「文書 ID/写真 ID」の形式でない
   await invalid({ stepType: "replace", from: 1, to: 1, slice: { content: [{ type: "image", attrs: { src: "x" } }] } });
+  // 許可していないスキームのリンク
   await invalid({
     stepType: "replace",
     from: 1,
     to: 1,
     slice: { content: [{ type: "text", text: "a", marks: [{ type: "link", attrs: { href: "javascript:1" } }] }] },
   });
+  // 段落には checked 属性がない
   await invalid({ stepType: "attr", pos: 0, attr: "checked", value: true });
+  // 文書の属性は変えられない
   await invalid({ stepType: "docAttr", attr: "x", value: 1 });
 
   // 段落をタスク化してからチェック属性を検証
   const wrap = await s.send([
+    // 「hello」の段落（位置 0〜7）を task_list > task_item で包む
     {
       stepType: "replaceAround",
       from: 0,
@@ -130,6 +137,7 @@ test("step の検証", async () => {
     },
   ]);
   assert.equal(wrap.type, "steps");
+  // pos 1 は task_item。schema にない属性と、真偽値でない checked は拒否される
   await invalid({ stepType: "attr", pos: 1, attr: "evil", value: 1 });
   await invalid({ stepType: "attr", pos: 1, attr: "checked", value: "yes" });
   assert.equal((await s.send([{ stepType: "attr", pos: 1, attr: "checked", value: true }])).type, "steps");
@@ -137,6 +145,7 @@ test("step の検証", async () => {
 
 test("サイズ上限", async () => {
   const s = await session();
+  // 「あ」は UTF-8 で 3 バイトなので約 90KB になる
   s.ws.sendJson({ type: "steps", version: s.version, clientId: "c1", steps: [insertText(1, "あ".repeat(30000))] });
   assert.equal((await s.ws.next()).code, "too_large", "WebSocket 1 メッセージ 64KB");
   s.ws.sendJson({ type: "title", version: s.version, title: "x".repeat(101) });
@@ -145,8 +154,10 @@ test("サイズ上限", async () => {
   // 文書全体 1MB
   let m;
   for (let i = 0; i < 25; i++) {
+    // 1 回 60KB（1 メッセージの上限内）ずつ足し、文書全体の 1MB を超えさせる
     m = await s.send([insertText(1, "z".repeat(60000))]);
     if (m.type === "error") break;
+    // 1 接続あたり毎秒 20 メッセージの制限に掛からないよう、途中で 1 秒空ける
     if (i % 15 === 14) await sleep(1100);
   }
   assert.equal(m.code, "too_large", "文書全体 1MB");
@@ -157,6 +168,7 @@ test("複数 step のリビジョンと sync", async () => {
   const s = await session();
   await s.send([insertText(1, "hello")]);
   const before = s.version;
+  // 1 メッセージで送った 3 step は 1 つのリビジョンになり、version は 3 進む
   const m = await s.send([insertText(2, "a"), insertText(3, "b"), insertText(4, "c")]);
   assert.equal(m.version, before + 3);
 
@@ -174,6 +186,7 @@ test("複数 step のリビジョンと sync", async () => {
 test("200 step ごとのスナップショットから過去版と最新版を再構成できる", async () => {
   const s = await session();
   await s.send([insertText(1, "hello")]);
+  // 1 メッセージで 200 step を超えさせ、途中でスナップショットを作らせる
   const many = Array.from({ length: 210 }, () => insertText(2, "x"));
   assert.equal((await s.send(many)).type, "steps");
 
@@ -182,6 +195,7 @@ test("200 step ごとのスナップショットから過去版と最新版を�
   const latest = await (await api(`/api/docs/${s.docId}/revisions/${revisions[0].revId}`)).json();
   const prev = await (await api(`/api/docs/${s.docId}/revisions/${revisions[1].revId}`)).json();
   assert.equal(latest.version, s.version);
+  // 「hello」の 5 文字と x の 210 文字
   assert.equal(textOf(latest.doc).length, 215);
   assert.equal(textOf(prev.doc), "hello");
 
@@ -192,6 +206,7 @@ test("200 step ごとのスナップショットから過去版と最新版を�
 
 test("1 接続あたり毎秒 20 メッセージまで", async () => {
   const { ws } = await session();
+  // hello などで数えた分が残らないよう、新しい 1 秒の窓になるまで待つ
   await sleep(1100);
   // D1 を使わず即座に invalid が返るメッセージで、処理時間が 1 秒の窓をまたがないようにする
   for (let i = 0; i < 25; i++) ws.sendJson({ type: "unknown" });
@@ -223,6 +238,7 @@ test("ユーザー API", async () => {
   assert.equal((await ok.json()).name, "新しい名前", "制御文字の除去と trim");
   assert.equal((await patch(user.secret, { name: "x".repeat(21) })).status, 400);
   assert.equal((await patch(user.secret, { name: "   " })).status, 400);
+  // 上限は文字数で数える（絵文字 1 つも 1 文字）
   assert.equal((await patch(user.secret, { name: "😀".repeat(20) })).status, 200);
 
   const steal = await api("/api/users", { method: "POST", ip, body: J({ ...user, secret: randomSecret(), name: "x" }) });
@@ -237,6 +253,7 @@ test("ユーザー API", async () => {
 test("文書作成とユーザー登録の IP レート制限", async () => {
   const ip = uniqueIp();
   const docs = [];
+  // 同じ IP から 60 秒に 10 回まで。11 回目は 429
   for (let i = 0; i < 11; i++) docs.push((await api("/api/docs", { method: "POST", ip })).status);
   assert.deepEqual(docs, [...Array(10).fill(201), 429]);
 
@@ -264,8 +281,10 @@ test("WebSocket の同時接続数と接続回数の上限", async () => {
   const docId = await createDoc();
   const ip = uniqueIp();
   const sockets = [];
+  // 同じ IP から同時に張れるのは 20 本まで
   for (let i = 0; i < 20; i++) sockets.push(await openWs(docId, ip));
   await assert.rejects(openWs(docId, ip), "同じ IP から 21 本目はつながらない");
+  // 別の IP からならつながる
   const other = await openWs(docId);
   for (const ws of [...sockets, other]) ws.close();
 
@@ -334,6 +353,7 @@ test("完了した文書から、本文を引き継いだ続きの文書を作�
 
   s.ws.sendJson({ type: "close" });
   await s.ws.until("archive");
+  // 2 つ同時に送り、続きが 1 つしか作られないことを確かめる
   const [r1, r2] = await Promise.all([
     api(`/api/docs/${s.docId}/continue`, { method: "POST" }),
     api(`/api/docs/${s.docId}/continue`, { method: "POST" }),
@@ -346,6 +366,7 @@ test("完了した文書から、本文を引き継いだ続きの文書を作�
   const { init } = await hello(docId, s.user);
   assert.equal(init.title, "週報");
   assert.equal(init.archive, null);
+  // 続きの文書の冒頭には、元の文書へのリンク「前の文書」が入る
   assert.equal(init.doc.content[0].content[0].text, "前の文書");
   assert.equal(init.doc.content[0].content[0].marks[0].attrs.href, `${BASE}/d/${s.docId}`);
   assert.equal(textOf(init.doc), "前の文書続きの元");
@@ -386,6 +407,7 @@ test("写真の送信・配信と検証", async () => {
   assert.equal((await upload(s, new TextEncoder().encode("<svg onload=alert(1)>"))).status, 400, "写真以外は拒否");
   assert.equal((await upload(s, fakeWebp(2 * 1024 * 1024 + 1))).status, 413, "2MB まで");
   assert.equal((await api(`/api/images/${s.docId}/ZZZZZZZZZZZZZZZZZZZZZZ`)).status, 404);
+  // パスを遡る指定は通らない
   assert.equal((await api("/api/images/..%2F..%2Fx")).status, 404);
 
   assert.equal((await s.send([insertImage(0, src)])).type, "steps", "置いた写真は本文に入れられる");
@@ -413,6 +435,7 @@ test("完了すると最新版だけが残り、履歴と使っていない写�
 
   s.ws.sendJson({ type: "close" });
   await s.ws.until("archive");
+  // archive を配ったあとに整理（履歴と使っていない写真の削除）が走るので、終わるのを待つ
   await sleep(300);
   const { revisions } = await (await api(`/api/docs/${s.docId}/revisions`)).json();
   assert.deepEqual(revisions, [], "履歴は消える");
@@ -428,7 +451,9 @@ test("完了すると最新版だけが残り、履歴と使っていない写�
 test("リンクは http・https・mailto だけを受け付ける", async () => {
   const s = await session();
   await s.send([insertText(1, "abc")]);
+  // 「abc」（位置 1〜4）にリンクを付ける
   const addLink = (href) => ({ stepType: "addMark", from: 1, to: 4, mark: { type: "link", attrs: { href } } });
+  // 先頭に空白があるものや、文字列でないものも拒否される
   for (const href of ["javascript:alert(1)", "data:text/html,x", "ftp://example.com", " https://x.test", 5]) {
     assert.equal((await s.send([addLink(href)])).code, "invalid", String(href));
   }

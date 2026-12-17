@@ -13,6 +13,7 @@ async function pair() {
   const url = a.url();
   const b = await openAs("Bob", new URL(url).pathname);
   await b.waitForSelector(".editor");
+  // 接続人数の表示が 2 になり、両方がつながってから試験を始める
   await a.waitForFunction(() => document.querySelector(".presence")?.textContent === "2");
   return { a, b, url };
 }
@@ -34,8 +35,10 @@ test("初回だけ閉じられない名前モーダルが出て、リロード�
   const { chromium } = await import("playwright-core");
   const browser = await chromium.launch();
   const page = await browser.newPage();
+  // openAs は名前登録まで済ませるので使わず、新しいブラウザで初回の状態から開く
   await page.goto(BASE + "/");
   await page.waitForSelector(".overlay");
+  // モーダルの外（背景）をタップする
   await page.mouse.click(5, 5);
   await page.keyboard.press("Escape");
   assert.ok(await page.$(".overlay"), "背景タップや Escape では閉じない");
@@ -62,16 +65,19 @@ test("同時入力・書式・チェック・文書名が同期する", async ()
   const { a, b } = await pair();
   await a.click(".editor");
   await b.click(".editor");
+  // 2 人が同じ段落へ同時に打つ。打つ間隔を変えて、送信が入り混じるようにする
   await Promise.all([
     a.keyboard.type("AAAAAAAAAAAAAAAAAAAA", { delay: 60 }),
     b.keyboard.type("bbbbbbbbbbbbbbbbbbbb", { delay: 70 }),
   ]);
   await a.keyboard.press("Enter");
+  // 「[] 」で始めるとチェックボックスの行になる
   await a.keyboard.type("[] todo");
   await a.click(".tb-bold");
   await a.keyboard.type(" bold");
   await b.click(".tb-underline");
   await b.keyboard.type("under");
+  // 編集は少し溜めてから送る（最大 2 秒）ので、両方の送信が終わるのを待つ
   await a.waitForTimeout(2500);
   await b.click(".task-box");
   await a.fill(".title-input", "会議メモ");
@@ -94,6 +100,7 @@ test("完了で読み取り専用になり、本人は取り消せ、続きの�
   const { a, b } = await pair();
   await a.click(".editor");
   await a.keyboard.type("終わったメモ");
+  // 本文が送られてから完了にする
   await a.waitForTimeout(1200);
 
   await a.click(".tb-close");
@@ -129,6 +136,7 @@ test("IME の変換中の文字は送らず、確定してから同期する", a
   await a.click(".editor");
   await a.keyboard.type("前");
   await b.waitForFunction(() => document.querySelector(".editor")?.textContent === "前");
+  // IME の変換は CDP の Input.imeSetComposition で再現する
   const ime = await a.context().newCDPSession(a);
   for (const text of ["に", "にほ", "にほn"]) {
     await ime.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
@@ -142,6 +150,7 @@ test("IME の変換中の文字は送らず、確定してから同期する", a
   assert.equal(await editorText(b), "前B", "未確定の文字は相手に届かない");
   assert.equal(await editorText(a), "前にほn", "相手の入力は確定まで待つ");
 
+  // 変換を確定する
   await ime.send("Input.insertText", { text: "日本" });
   // 同じ位置への入力なので、B と「日本」の順は先にサーバーへ届いたほうで決まる
   await sleep(2500);
@@ -174,6 +183,7 @@ test("写真を選ぶと縮めて送られ、相手の画面にも表示され�
       return img && img.complete && img.naturalWidth > 0;
     });
   }
+  // 2000×3000 を長辺 1600px に縮めると 1067×1600 になる
   const size = await b.$eval(".editor img.doc-image", (img) => [img.naturalWidth, img.naturalHeight]);
   assert.deepEqual(size, [1067, 1600], "長辺 1600px に縮める");
   const type = await b.evaluate(async () => (await fetch(document.querySelector(".doc-image").src)).headers.get("content-type"));
@@ -194,11 +204,13 @@ test("行のチェックボックス化と解除が同期する", async () => {
   await a.keyboard.press("Enter");
   await a.keyboard.type("eggs");
   await a.waitForTimeout(900);
+  // 「milk」の行にカーソルを置き、チェックボックスを解除する
   await a.click(".task-text >> nth=0");
   await a.click(".tb-check");
   await a.waitForTimeout(900);
   assert.equal(normalize(await editorHtml(a)), normalize(await editorHtml(b)));
   assert.match(normalize(await editorHtml(a)), /^<p>first<\/p><p>milk<\/p><ul><li data-checked="false"><div>eggs<\/div><\/li><\/ul>$/);
+  // もう一度押すと「milk」の行がチェックボックスに戻り、後ろの「eggs」のリストとつながる
   await a.click(".tb-check");
   await a.waitForTimeout(900);
   assert.match(normalize(await editorHtml(b)), /^<p>first<\/p><ul><li data-checked="false"><div>milk<\/div><\/li><li data-checked="false"><div>eggs<\/div><\/li><\/ul>$/);
@@ -220,6 +232,7 @@ test("履歴に編集者名つきで並び、過去の版に戻せて、名前�
   await b.waitForSelector(".rev-row");
   const rows = () => b.$$eval(".rev-row", (els) => els.map((e) => e.querySelector(".rev-name").textContent + "|" + e.querySelector(".rev-stats").textContent));
   const before = await rows();
+  // 同じ人の 60 秒以内の編集は 1 行にまとまる（Alice の入力と Bob のチェックで 2 行）
   assert.equal(before.length, 2);
   assert.equal(before[0], "Bob|書式・チェック");
   const [, added, deleted] = before[1].match(/^Alice\|\+(\d+) \/ −(\d+)文字$/) ?? [];
@@ -228,6 +241,7 @@ test("履歴に編集者名つきで並び、過去の版に戻せて、名前�
   // 一番古い版（Alice のまとまり）を表示して戻す
   await b.click(".rev-row >> nth=-1");
   await b.waitForSelector(".preview");
+  // 表示中の版に戻す
   await b.click(".sheet-foot .btn");
   for (const p of [a, b]) await p.waitForFunction(() => !document.querySelector('.editor [data-checked="true"]'));
   assert.equal(await editorHtml(a), await editorHtml(b));
@@ -254,6 +268,7 @@ test("オフライン中の編集は再接続後に届く", async () => {
   assert.ok(!(await editorText(a)).includes("offline-B"));
   await b.context().setOffline(false);
   await a.waitForFunction(() => document.querySelector(".editor").textContent.includes("offline-B"), null, { timeout: 15000 });
+  // 届いたあと、残りの送信がそろうのを待つ
   await a.waitForTimeout(800);
   assert.equal(await editorText(a), await editorText(b));
   await close(a, b);
@@ -265,6 +280,7 @@ test("オフライン中に変えた文書名は再接続後に反映される",
   await b.waitForSelector(".status-banner:not([hidden])");
   await b.fill(".title-input", "オフラインで命名");
   await b.keyboard.press("Enter");
+  // オフライン中は文書名を送れず、再接続後に反映する旨のトーストが出る
   await b.waitForSelector(".toast.show");
   assert.equal(await b.inputValue(".title-input"), "オフラインで命名", "入力が消えない");
   await b.context().setOffline(false);
@@ -303,6 +319,7 @@ test("名前モーダルと履歴シートの表示中は背後を操作でき�
   const p = await openAs("Focus");
   await p.click(".new-btn");
   await p.waitForSelector(".editor");
+  // 名前チップから開き、閉じたあとにフォーカスが戻るかを見る
   await p.focus(".name-chip");
   await p.keyboard.press("Enter");
   await p.waitForSelector(".overlay");
@@ -334,6 +351,7 @@ test("最近開いた文書が新しい順に並ぶ", async () => {
   await p.click(".home-link");
   await p.click(".new-btn");
   await p.waitForSelector(".editor");
+  // 2 つ目の文書が「最近開いた文書」に記録されるのを待つ
   await p.waitForTimeout(500);
   await p.click(".home-link");
   await p.waitForSelector(".opened-list");
@@ -378,6 +396,7 @@ test("リンクから開いた文書だけ「自分の文書に追加」が出�
 
 test("ダークモードに追従する", async () => {
   const p = await openAs("Dark", "/", { colorScheme: "dark" });
+  // OS がダークなら、選ぶ前からダークの背景色になる
   assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(19, 19, 21)");
   await close(p);
 });
@@ -385,6 +404,7 @@ test("ダークモードに追従する", async () => {
 test("D1 が失敗しても止まらず、復旧後に自動で再接続する", async () => {
   const { a, b, url } = await pair();
   await close(b);
+  // users テーブルを隠して D1 の障害を再現する（hello で利用者を確かめられなくなる）
   d1Local("ALTER TABLE users RENAME TO users_down");
   try {
     await a.reload();
@@ -393,6 +413,7 @@ test("D1 が失敗しても止まらず、復旧後に自動で再接続する",
   } finally {
     d1Local("ALTER TABLE users_down RENAME TO users");
   }
+  // テーブルを戻すと、再読み込みせずに自動で再接続して開ける
   await a.waitForSelector(".editor", { timeout: 20000 });
   assert.equal(new URL(a.url()).pathname, new URL(url).pathname, "登録情報を消して再登録させたりしない");
   assert.equal(await a.$(".overlay"), null);
@@ -423,17 +444,20 @@ test("ヘッダーの切り替えでライト／ダークが変わり、リロ�
 test("リンク：URL の自動リンク化、ツールバーからの追加・編集・解除、同期", async () => {
   const { a, b } = await pair();
   await a.click(".editor");
+  // 文末の「.」はリンクに含めない（href は guide まで）
   await a.keyboard.type("資料は https://example.com/guide. を見る");
   await a.waitForSelector('.editor a[href="https://example.com/guide"]');
 
   // 選択した文字をリンクにする
   await a.keyboard.press("Enter");
   await a.keyboard.type("公式サイト");
+  // 行頭まで選択する
   await a.keyboard.press("Shift+Home");
   await a.click(".tb-link");
   await a.fill(".overlay .text-input", "javascript:alert(1)");
   await a.click(".overlay .btn.primary");
   assert.match(await a.textContent(".overlay .form-error"), /URL/, "javascript: は拒否");
+  // スキームのない入力には https:// を補う
   await a.fill(".overlay .text-input", "www.cloudflare.com");
   await a.click(".overlay .btn.primary");
   await a.waitForSelector(".overlay", { state: "detached" });
@@ -485,10 +509,12 @@ test("紹介ページはトップから開け、名前未登録でも名前モ�
   await p.waitForURL(BASE + "/about");
   await p.waitForSelector("h1");
   assert.match(await p.textContent("h1"), /一緒に書けるメモ/);
+  // 紹介ページのボタンからトップに戻る
   await p.click(".btn >> nth=0");
   await p.waitForSelector(".new-btn");
   await close(p);
 
+  // 新しいブラウザ（名前未登録）で紹介ページを直接開く
   const { chromium } = await import("playwright-core");
   const browser = await chromium.launch();
   const page = await browser.newPage();

@@ -44,6 +44,7 @@ export function generateDocId(): string {
   let n = 0n;
   for (const b of bytes) n = (n << 8n) | BigInt(b);
   let out = "";
+  // 62 で割った余りを下の桁から文字にしていく。128 ビットは 62 進でちょうど 22 桁に収まる
   for (let i = 0; i < DOC_ID_LENGTH; i++) {
     out = BASE62[Number(n % 62n)] + out;
     n /= 62n;
@@ -54,7 +55,9 @@ export function generateDocId(): string {
 /** 制御文字を除去して trim。範囲外なら null */
 export function sanitizeName(input: unknown): string | null {
   if (typeof input !== "string") return null;
+  // 制御文字と書式文字（ゼロ幅文字・文字の向きの制御など）を取り除く
   const name = input.replace(/[\p{Cc}\p{Cf}]/gu, "").trim();
+  // 絵文字などを 1 文字と数えるため、UTF-16 の長さではなく文字単位で数える
   const len = [...name].length;
   return len >= 1 && len <= NAME_MAX ? name : null;
 }
@@ -69,6 +72,7 @@ export function sanitizeTitle(input: unknown): string | null {
 /** リンク先として許可する URL（http / https / mailto）。それ以外は javascript: などを防ぐため拒否する */
 export function isSafeHref(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0 || value.length > HREF_MAX) return false;
+  // 先頭の文字列で絞ってから、URL として解析できるかと実際のスキームを確かめる
   if (!/^(https?:\/\/|mailto:)/i.test(value)) return false;
   try {
     const url = new URL(value);
@@ -85,6 +89,7 @@ export function isSafeHref(value: unknown): value is string {
 export function normalizeHref(input: string): string | null {
   const raw = input.trim();
   if (!raw) return null;
+  // 「example.com」のようにスキームのない入力は https とみなす。「javascript:」などは下の isSafeHref で弾く
   const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
   if (!isSafeHref(withScheme)) return null;
   // 「https://」だけ、などホストのない URL は除く

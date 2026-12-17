@@ -14,13 +14,16 @@ const run = (cmd, args) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
+// 前回の試験データを消し、毎回空の状態から始める
 rmSync(PERSIST_DIR, { recursive: true, force: true });
+// wrangler dev は dist/client を配信するので、先にフロントをビルドしておく
 run("npx", ["vite", "build", "--logLevel", "warn"]);
 run("npx", ["wrangler", "d1", "migrations", "apply", "docshare", "--local", "--persist-to", PERSIST_DIR]);
 
 // 試験では文書を多く作るので、文書作成の全体上限を引き上げる
 const server = spawn("npx", ["wrangler", "dev", "--port", PORT, "--persist-to", PERSIST_DIR, "--var", "GLOBAL_CREATE_PER_MINUTE:1000"], {
   stdio: ["ignore", "pipe", "pipe"],
+  // プロセスグループごと止められるよう別グループで起動する（stop で -pid に送る）
   detached: true,
 });
 let log = "";
@@ -36,6 +39,7 @@ const stop = () => {
 process.on("exit", stop);
 
 let ready = false;
+// 起動を最大 60 秒待つ。トップが 200 を返したら準備完了
 for (let i = 0; i < 60 && !ready; i++) {
   await sleep(1000);
   ready = await fetch(BASE_URL).then((r) => r.ok, () => false);
@@ -47,10 +51,12 @@ if (!ready) {
 }
 
 const files = process.argv.slice(2);
+// 試験ファイルは並行させず 1 つずつ流す。--test-force-exit は接続が残っていても終了させるため
 const result = spawnSync(
   process.execPath,
   ["--test", "--test-concurrency=1", "--test-force-exit", ...(files.length ? files : ["tests/protocol.test.mjs", "tests/archive.test.mjs", "tests/e2e.test.mjs"])],
   { stdio: "inherit", env: { ...process.env, BASE_URL, PERSIST_DIR } },
 );
+// 失敗時、TEST_SERVER_LOG を付けていれば wrangler dev のログを出す
 if (result.status !== 0 && process.env.TEST_SERVER_LOG) console.error(log);
 process.exit(result.status ?? 1);

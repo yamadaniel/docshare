@@ -26,6 +26,7 @@ export function loadRecent(): RecentDoc[] {
 
 /** 先頭に追加（新しい順、最大 RECENT_MAX 件） */
 export function touchRecent(docId: string, title: string): void {
+  // 同じ文書は一度除いてから先頭に入れ直す（重複させない）
   const list = loadRecent().filter((d) => d.docId !== docId);
   list.unshift({ docId, title, openedAt: Date.now() });
   localStorage.setItem(KEY, JSON.stringify(list.slice(0, RECENT_MAX)));

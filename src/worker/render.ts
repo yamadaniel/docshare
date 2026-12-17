@@ -16,6 +16,7 @@ function wrap(mark: Mark, inner: string): string {
     case "underline":
       return `<u>${inner}</u>`;
     case "link": {
+      // 出力の直前でも許可したスキームか確かめる。通らなければリンクを外して文字だけ出す
       const href = mark.attrs.href as unknown;
       if (!isSafeHref(href)) return inner;
       return `<a href="${escapeHtml(href)}" rel="noopener noreferrer nofollow" target="_blank">${inner}</a>`;
@@ -46,6 +47,7 @@ export function renderDocHtml(doc: Node): string {
   doc.forEach((block) => {
     if (block.type.name === "paragraph") {
       out += `<p>${inline(block)}</p>`;
+    // src は schema の検証で「文書 ID/写真 ID」の形式に限られるが、念のためエスケープする
     } else if (block.type.name === "image") {
       out += `<p><img src="/api/images/${escapeHtml(String(block.attrs.src))}" alt="写真"></p>`;
     } else if (block.type.name === "task_list") {
@@ -63,5 +65,6 @@ export function renderDocHtml(doc: Node): string {
 /** 説明文（meta description）用に、本文の先頭を 1 行にまとめる */
 export function describeDoc(doc: Node, max = 160): string {
   const text = doc.textBetween(0, doc.content.size, " ", " ").replace(/\s+/g, " ").trim();
+  // 絵文字などを途中で切らないよう、UTF-16 の長さではなく文字単位で数える
   return [...text].length > max ? [...text].slice(0, max - 1).join("") + "…" : text;
 }

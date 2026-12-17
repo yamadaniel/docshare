@@ -28,6 +28,7 @@ export function setTheme(theme: Theme): void {
   } catch {
     // 保存できなくても、このページでは切り替える
   }
+  // data-theme の値で CSS の色が切り替わる
   document.documentElement.dataset.theme = theme;
   for (const l of listeners) l();
 }
@@ -75,6 +76,7 @@ export function createThemeToggle(): { el: HTMLButtonElement; destroy(): void } 
   el.addEventListener("pointerdown", (e) => e.preventDefault());
   el.addEventListener("mousedown", (e) => e.preventDefault());
   el.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
+  // 別のトグルや OS の設定でテーマが変わったときも、表示を合わせる
   listeners.add(render);
   render();
   return { el, destroy: () => listeners.delete(render) };

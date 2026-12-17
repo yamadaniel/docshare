@@ -71,6 +71,7 @@ export class DocConnection {
   // ---- 接続 ----
 
   private connect(): void {
+    // 閉じた後や、すでに接続（または接続中）なら何もしない
     if (this.closed || this.ws) return;
     clearTimeout(this.reconnectTimer);
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -80,14 +81,17 @@ export class DocConnection {
     this.handshakeTimer = window.setTimeout(() => this.dropped(ws), HANDSHAKE_MS);
     ws.onopen = () => {
       const { userId, secret } = this.getUser();
+      // 最初に認証情報を送る。サーバーは検証できたら init を返す
       this.send({ type: "hello", userId, secret });
       this.lastPong = Date.now();
       this.pingTimer = window.setInterval(() => {
+        // pong が 2 回分以上途絶えたら、接続が死んでいるとみなす
         if (Date.now() - this.lastPong > PING_MS * 2.5) return this.dropped(ws);
         if (ws.readyState === WebSocket.OPEN) ws.send("ping");
       }, PING_MS);
     };
     ws.onmessage = (e) => {
+      // 張り直し前の古い接続から遅れて届いたメッセージは捨てる
       if (this.ws !== ws || typeof e.data !== "string") return;
       if (e.data === "pong") {
         this.lastPong = Date.now();
@@ -106,6 +110,7 @@ export class DocConnection {
 
   /** 接続を切断済みとして扱い、再接続を予約する。close イベントの到着を待たない */
   private dropped(ws: WebSocket): void {
+    // すでに張り直した後なら、古い接続の後始末は済んでいる
     if (this.ws !== ws) return;
     clearInterval(this.pingTimer);
     clearTimeout(this.handshakeTimer);
@@ -121,11 +126,13 @@ export class DocConnection {
     if (this.closed) return;
     this.cb.onStatus(false);
     clearTimeout(this.reconnectTimer);
+    // 0.5 秒から倍々に延ばし、最大 10 秒間隔で再接続を試す
     const delay = Math.min(10_000, 500 * 2 ** this.retry++);
     this.reconnectTimer = window.setTimeout(() => this.connect(), delay);
   }
 
   private readonly onOnline = (): void => {
+    // 回線が戻ったら待ち時間をリセットしてすぐ試す
     this.retry = 0;
     if (!this.ws) this.connect();
     else this.probe();
@@ -152,12 +159,14 @@ export class DocConnection {
   };
 
   private readonly onVisibility = (): void => {
+    // 隠れるときは未送信分を送っておく（バックグラウンドで止められても失わない）
     if (document.visibilityState === "hidden") this.sendNow(true);
     else if (!this.ws) this.connect();
     else this.probe();
   };
 
   destroy(): void {
+    // 閉じる前に未送信の編集を送っておく
     this.sendNow(true);
     this.closed = true;
     clearTimeout(this.sendTimer);
@@ -203,7 +212,9 @@ export class DocConnection {
   private onInit(msg: Extract<ServerMessage, { type: "init" }>): void {
     clearTimeout(this.handshakeTimer);
     this.retry = 0;
+    // 手元の版。view がまだなければ -1（初回）
     const local = this.view ? getVersion(this.view.state) : -1;
+    // 初回・リセット要求・サーバーの版が手元より古い場合は、サーバーの文書で state を作り直す（未送信の編集は捨てる）
     if (!this.view || this.needReset || msg.version < local) {
       const state = createState(Node.fromJSON(schema, msg.doc), [
         collab({ version: msg.version, clientID: this.clientId }),
@@ -212,10 +223,12 @@ export class DocConnection {
       if (this.view) this.view.updateState(state);
       else {
         this.view = this.cb.createView(state);
+        // 変換確定のたびに、保留していた受信 step と未送信 step を処理する
         this.view.dom.addEventListener("compositionend", () => this.waitComposition());
       }
       this.needReset = false;
       this.synced = true;
+    // 切断中にほかの人の編集がなかった：そのまま未送信 step を送れる
     } else if (msg.version === local) {
       this.synced = true;
     } else {
@@ -225,6 +238,7 @@ export class DocConnection {
     }
     this.cb.onInit(msg);
     this.cb.onStatus(true);
+    // 差分の取り直しが要る場合は、追いついた時点（onSteps）で送る
     if (this.synced) this.sendNow();
   }
 
@@ -238,6 +252,7 @@ export class DocConnection {
       return;
     }
     const current = getVersion(view.state);
+    // この step 群が始まる版。手元の版と一致すれば、そのまま適用できる
     const from = msg.version - msg.steps.length;
     if (from < current) return; // 受信済み
     if (from > current) {
@@ -253,11 +268,15 @@ export class DocConnection {
     } catch {
       return this.reset("invalid");
     }
+    // 自分の送った step が戻ってきた場合は、prosemirror-collab が未送信扱いから外す。他人の step は未送信の編集を rebase して適用する
     const tr = receiveTransaction(view.state, steps, msg.clientIds, { mapSelectionBackward: true });
     view.dispatch(tr);
+    // サーバーは送信者にも step を配るので、自分の step が戻ってきたら送信完了とみなす
     if (msg.clientIds[0] === this.clientId) this.inflight = false;
+    // sync で取り直した差分を受け取り終えたら、送信を再開できる
     if (!this.synced && getVersion(view.state) >= this.syncTarget) this.synced = true;
     this.cb.onRevision();
+    // 適用後、残っている未送信 step があれば続けて送る
     this.sendNow();
   }
 
@@ -268,6 +287,7 @@ export class DocConnection {
         this.inflight = false;
         window.setTimeout(() => this.sendNow(), 30);
         return;
+      // 送信が多すぎる：少し待ってから送り直す
       case "rate_limited":
         this.inflight = false;
         window.setTimeout(() => this.sendNow(), 1000);
@@ -277,6 +297,7 @@ export class DocConnection {
       case "archived":
         // archived：読み取り専用になった文書への編集。送れなかった分を捨ててサーバーの状態を取り直す
         return this.reset(code);
+      // 文書がない・認証できない：再接続しても直らないので、接続を止めて画面側に任せる
       case "not_found":
         this.closed = true;
         this.ws?.close();
@@ -290,6 +311,7 @@ export class DocConnection {
 
   /** 未送信の編集を破棄し、再接続してサーバーの状態を取り直す */
   private reset(reason: "too_large" | "invalid" | "archived"): void {
+    // 次の init で state を作り直させる
     this.needReset = true;
     this.retry = 0;
     if (this.ws) this.dropped(this.ws);
@@ -302,9 +324,11 @@ export class DocConnection {
   private waitComposition(): void {
     clearTimeout(this.compositionTimer);
     this.compositionTimer = window.setTimeout(() => {
+      // まだ変換中なら 50ms ごとに確かめ直す
       if (this.view?.composing) return this.waitComposition();
       const held = this.heldSteps;
       this.heldSteps = [];
+      // 届いた順に適用する。抜けがあれば onSteps が差分を取り直す
       for (const msg of held) this.onSteps(msg);
       this.sendNow();
     }, 50);
@@ -317,6 +341,7 @@ export class DocConnection {
     if (!tr.docChanged || !this.view || !sendableSteps(this.view.state)) return;
     const now = Date.now();
     if (!this.firstPendingAt) this.firstPendingAt = now;
+    // 入力が続いても、最初の未送信編集から SEND_MAX_WAIT_MS を超えないよう待ち時間を縮める
     const wait = Math.min(SEND_DEBOUNCE_MS, Math.max(0, this.firstPendingAt + SEND_MAX_WAIT_MS - now));
     clearTimeout(this.sendTimer);
     this.sendTimer = window.setTimeout(() => this.sendNow(), wait);
@@ -326,6 +351,7 @@ export class DocConnection {
   private sendNow(force = false): void {
     clearTimeout(this.sendTimer);
     this.firstPendingAt = 0;
+    // 送信中の step の応答待ち、または差分の取り直し中は送らない（応答後に改めて呼ばれる）
     if (!this.view || !this.synced || this.inflight) return;
     // 変換中の未確定文字は送らない。確定後に waitComposition から送る
     if (this.view.composing && !force) return this.waitComposition();
@@ -333,10 +359,12 @@ export class DocConnection {
     if (!sendable) return;
     // 1メッセージの上限に収まる分だけ送る（残りは確定後に続けて送る）
     const steps: StepJSON[] = [];
+    // 256 はメッセージの step 以外の部分（type・version・clientId など）の見込み
     let bytes = 256;
     for (const step of sendable.steps) {
       const stepJson = step.toJSON() as StepJSON;
       bytes += encoder.encode(JSON.stringify(stepJson)).length + 1;
+      // 1 つ目は大きくても送る（上限を超えればサーバーが too_large を返し、reset で取り直す）
       if (steps.length && bytes > MAX_WS_MESSAGE_BYTES) break;
       steps.push(stepJson);
     }

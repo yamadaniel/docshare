@@ -53,16 +53,20 @@ const UNTITLED = "無題の文書";
  * ブラウザでは接続が終わるまでの表示になる
  */
 async function docPage(request: Request, env: Env, docId: string): Promise<Response> {
+  // 本文を差し込む土台として、静的ファイルの index.html を取ってくる
   const shell = await env.ASSETS.fetch(new Request(new URL("/", request.url)));
   const headers = new Headers(shell.headers);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+  // 本文を差し込むと静的ファイルとは中身が変わるので、静的ファイル用の検証ヘッダーは外す
   headers.delete("ETag");
   headers.delete("Last-Modified");
 
   let rendered: { title: string; html: string; description: string } | null = null;
+  // 形式の合わない ID では DocRoom を呼ばず、存在しない文書として扱う
   if (DOC_ID_RE.test(docId)) {
     const stub = env.DOC_ROOM.get(env.DOC_ROOM.idFromName(docId));
     const res = await stub.fetch("https://do/render");
+    // まだ作られていない文書では DocRoom が 404 を返す
     if (res.ok) rendered = await res.json();
   }
   if (!rendered) {
@@ -71,9 +75,11 @@ async function docPage(request: Request, env: Env, docId: string): Promise<Respo
   }
 
   const title = rendered.title || UNTITLED;
+  // docId は DOC_ID_RE を通った英数字だけ、本文の HTML は render.ts でエスケープ済みなので、そのまま埋め込める
   const article =
     `<main class="doc-main"><article class="ssr" data-doc-id="${docId}">` +
     `<h1>${escapeHtml(title)}</h1>${rendered.html}</article></main>`;
+  // 文書名を <title> に、本文の先頭を meta description に、本文を #app の中に入れる
   const page = new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(`${title} | docshare`) })
     .on("head", {
@@ -88,6 +94,7 @@ async function docPage(request: Request, env: Env, docId: string): Promise<Respo
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   try {
     const text = await request.text();
+    // ここで受け取る JSON（名前など）は小さいので、大きすぎるものは解析せずに捨てる
     if (text.length > 4096) return null;
     const body: unknown = JSON.parse(text);
     return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
@@ -101,12 +108,14 @@ async function allowGlobalCreate(env: Env): Promise<boolean> {
   const limit = Number(env.GLOBAL_CREATE_PER_MINUTE) || GLOBAL_CREATE_PER_MINUTE;
   const minute = Math.floor(Date.now() / 60_000);
   try {
+    // 前の分より古い行を消してから、今の分の数を 1 増やして取り出す
     const [, counted] = await env.DB.batch<{ count: number }>([
       env.DB.prepare("DELETE FROM create_quota WHERE minute < ?").bind(minute - 1),
       env.DB.prepare(
         "INSERT INTO create_quota (minute, count) VALUES (?, 1) ON CONFLICT (minute) DO UPDATE SET count = count + 1 RETURNING count",
       ).bind(minute),
     ]);
+    // 数が取れなかったときは上限を超えたものとして扱う
     return (counted.results[0]?.count ?? Infinity) <= limit;
   } catch (err) {
     // テーブル未作成（マイグレーション前）や D1 の一時的な失敗では、IP 単位の制限だけで作成を続ける
@@ -116,6 +125,7 @@ async function allowGlobalCreate(env: Env): Promise<boolean> {
 }
 
 async function createDoc(env: Env): Promise<Response> {
+  // 生成した ID が既存の文書と重なると init が 409 を返すので、別の ID で数回やり直す
   for (let i = 0; i < 3; i++) {
     const docId = generateDocId();
     const stub = env.DOC_ROOM.get(env.DOC_ROOM.idFromName(docId));
@@ -140,6 +150,7 @@ async function registerUser(request: Request, env: Env): Promise<Response> {
     return json({ error: "invalid" }, 400);
   }
   const now = Date.now();
+  // secret はハッシュにして保存する。同じ userId がすでにあれば何もしない（下で再送かどうかを見分ける）
   const result = await env.DB.prepare(
     "INSERT INTO users (user_id, secret_hash, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING",
   )
@@ -162,6 +173,7 @@ async function renameUser(request: Request, env: Env): Promise<Response> {
   }
   const name = sanitizeName((await readJson(request))?.name);
   if (!name) return json({ error: "invalid" }, 400);
+  // 履歴の表示名は users から引き直すので、ここを変えると過去の履歴の名前も変わる
   await env.DB.prepare("UPDATE users SET name = ?, updated_at = ? WHERE user_id = ?")
     .bind(name, Date.now(), userId)
     .run();
@@ -171,6 +183,7 @@ async function renameUser(request: Request, env: Env): Promise<Response> {
 /** 先頭のバイト列から写真の形式を判定する。WebP・JPEG・PNG 以外は null */
 function imageType(bytes: Uint8Array): string | null {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  // 申告された Content-Type は信用せず、ファイル先頭の識別子で判定する
   if (bytes.length > 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (bytes.length > 8 && bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "image/png";
@@ -185,6 +198,7 @@ async function uploadImage(request: Request, env: Env, docId: string): Promise<R
   if (!USER_ID_RE.test(userId) || !SECRET_RE.test(secret) || (await verifyUser(env.DB, userId, secret)) === null) {
     return json({ error: "unauthorized" }, 401);
   }
+  // 本体を読む前に、申告された大きさで断る。申告がない・偽る場合に備え、読んだあとにも確かめる
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_IMAGE_BYTES) return json({ error: "too_large" }, 413);
   if (!(await allowRequest(env, "images", request))) return json({ error: "rate_limited" }, 429);
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -193,10 +207,13 @@ async function uploadImage(request: Request, env: Env, docId: string): Promise<R
   if (!type) return json({ error: "invalid" }, 400);
 
   const stub = env.DOC_ROOM.get(env.DOC_ROOM.idFromName(docId));
+  // 先に DocRoom で 1 枚分の枠を取る。読み取り専用や枚数の上限ならここで断り、R2 には書かない
   const reserved = await stub.fetch(`https://do/images/reserve?docId=${docId}`, { method: "POST" });
   if (!reserved.ok) return json(await reserved.json(), reserved.status);
 
+  // 文書 ID を前に付けておくと、アーカイブ時に文書ごとの写真を prefix で一覧できる
   const src = `${docId}/${generateDocId()}`;
+  // 置いた人を R2 のメタデータに残す
   await env.IMAGES.put(src, bytes, { httpMetadata: { contentType: type }, customMetadata: { userId } });
   return json({ src }, 201);
 }
@@ -207,6 +224,7 @@ async function serveImage(env: Env, src: string): Promise<Response> {
   const object = await env.IMAGES.get(src);
   if (!object) return json({ error: "not_found" }, 404);
   const headers = new Headers(SECURITY_HEADERS);
+  // 保存時の Content-Type を応答に付ける
   object.writeHttpMetadata(headers);
   headers.set("Cache-Control", "private, max-age=31536000, immutable");
   headers.set("ETag", object.httpEtag);
@@ -217,6 +235,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const path = url.pathname;
   const method = request.method;
 
+  // 文書の作成。IP 単位の制限と、全体の作成数の上限の両方を見る
   if (path === "/api/docs" && method === "POST") {
     if (!(await allowRequest(env, "docs", request))) return json({ error: "rate_limited" }, 429);
     if (!(await allowGlobalCreate(env))) return json({ error: "rate_limited" }, 429);
@@ -226,6 +245,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!(await allowRequest(env, "users", request))) return json({ error: "rate_limited" }, 429);
     return registerUser(request, env);
   }
+  // 名前の変更にはレート制限をかけていない（renameUser で本人確認する）
   if (path === "/api/users/me" && method === "PATCH") return renameUser(request, env);
 
   const upload = /^\/api\/docs\/([^/]+)\/images$/.exec(path);
@@ -233,6 +253,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!DOC_ID_RE.test(upload[1])) return json({ error: "not_found" }, 404);
     return uploadImage(request, env, upload[1]);
   }
+  // 写真の取得には本人確認がない。参照（「文書 ID/写真 ID」）を知っていれば見える
   const image = /^\/api\/images\/(.+)$/.exec(path);
   if (image && method === "GET") {
     if (!IMAGE_SRC_RE.test(image[1])) return json({ error: "not_found" }, 404);
@@ -245,6 +266,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!(await allowRequest(env, "docs", request))) return json({ error: "rate_limited" }, 429);
     if (!(await allowGlobalCreate(env))) return json({ error: "rate_limited" }, 429);
     const stub = env.DOC_ROOM.get(env.DOC_ROOM.idFromName(cont[1]));
+    // DocRoom は自分の文書 ID を知らないので渡す。origin は、続きの文書の冒頭に入れる元の文書へのリンクに使う
     const params = new URLSearchParams({ docId: cont[1], origin: url.origin });
     const res = await stub.fetch(`https://do/continue?${params}`, { method: "POST" });
     return json(await res.json(), res.status);
@@ -260,8 +282,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         return json({ error: "upgrade_required" }, 426);
       }
       if (!(await allowRequest(env, "ws", request))) return json({ error: "rate_limited" }, 429);
+      // 元のリクエストのヘッダー（Upgrade・CF-Connecting-IP）を保ったまま DocRoom に渡す
       return stub.fetch(new Request("https://do/ws", request));
     }
+    // 履歴の一覧（revisions）と、ある版の本文（revisions/{revId}）。クエリ（before など）はそのまま渡す
     const res = await stub.fetch(`https://do/${rest}${url.search}`);
     return json(await res.json(), res.status);
   }
@@ -275,6 +299,7 @@ export default {
     if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
     const doc = /^\/d\/([^/]+)\/?$/.exec(url.pathname);
     if (doc && request.method === "GET") return docPage(request, env, doc[1]);
+    // それ以外は静的ファイル。存在しないパスは index.html になる（wrangler.jsonc の not_found_handling）
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

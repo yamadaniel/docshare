@@ -5,8 +5,10 @@ export async function sha256Hex(text: string): Promise<string> {
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
+  // SHA-256 の 16 進どうしの比較なので、長さは常に同じになる
   if (a.length !== b.length) return false;
   let diff = 0;
+  // 最初の違いで抜けずに最後まで比べ、かかる時間から一致した位置を推測させない
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
@@ -29,6 +31,7 @@ export async function getUserName(db: D1Database, userId: string): Promise<strin
 /** userId → 名前。D1 のバインド数上限に合わせて分割して問い合わせる */
 export async function resolveNames(db: D1Database, userIds: string[]): Promise<Record<string, string>> {
   const names: Record<string, string> = {};
+  // 同じ利用者が何度も出てくるので、重複を除いてから問い合わせる
   const ids = [...new Set(userIds)];
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);

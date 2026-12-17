@@ -27,6 +27,7 @@ export function promptModal(opts: PromptModalOptions): Promise<boolean> {
     });
     const error = h("p", { class: "form-error", role: "alert" });
     const ok = h("button", { class: "btn primary", type: "submit" }, opts.okLabel ?? "保存");
+    // 閉じられないモーダル（初回登録）にはキャンセルを出さない
     const cancel = opts.dismissable ? h("button", { class: "btn", type: "button" }, "キャンセル") : null;
     const form = h(
       "form",
@@ -67,13 +68,16 @@ export function promptModal(opts: PromptModalOptions): Promise<boolean> {
     document.addEventListener("keydown", onKey);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      // 空欄のまま Enter で送信された場合は何もしない
       if (ok.disabled) return;
+      // 送信中は二重に送らない
       ok.disabled = true;
       error.textContent = "";
       try {
         await opts.submit(input.value);
         close(true);
       } catch (err) {
+        // 失敗したら理由を出して開いたままにし、もう一度送れるようにする
         error.textContent = err instanceof Error ? err.message : "保存に失敗した";
         refresh();
       }
@@ -83,6 +87,7 @@ export function promptModal(opts: PromptModalOptions): Promise<boolean> {
     document.body.append(overlay);
     releaseInert = inertApp();
     input.focus();
+    // 初期値（今の名前など）は全選択して、そのまま打ち直せるようにする
     input.select();
   });
 }
@@ -150,6 +155,7 @@ export function confirmModal(opts: ConfirmModalOptions): Promise<boolean> {
     document.addEventListener("keydown", onKey);
     document.body.append(overlay);
     releaseInert = inertApp();
+    // 最初のフォーカスはキャンセルに置く（Enter で誤って確定しない）
     cancel.focus();
   });
 }
